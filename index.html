@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Ilha">
+<meta name="theme-color" content="#0b0b0c">
+<title>Ilha</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icone-180.png">
+<link rel="icon" href="icone-192.png">
+<link rel="stylesheet" href="estilo.css">
+<script src="config.js"></script>
+<script src="app.js" defer></script>
+</head>
+<body>
+<header class="topo">
+  <div class="pilula"><span class="traco"></span><span class="ponto" id="ponto"></span></div>
+  <div class="tit">
+    <h1>Ilha</h1>
+    <p id="estado">Carregando…</p>
+  </div>
+</header>
+
+<main>
+  <!-- 1. aberto no Safari: ensinar a instalar -->
+  <section id="tela-instalar" class="cartao" hidden>
+    <h2>Coloque a Ilha na tela de início</h2>
+    <ol class="passos">
+      <li>Toque em <b>Compartilhar</b> <span class="ico-comp" aria-hidden="true"></span> na barra do Safari.</li>
+      <li>Role e toque em <b>Adicionar à Tela de Início</b>.</li>
+      <li>Abra a <b>Ilha</b> pelo ícone novo na sua tela.</li>
+    </ol>
+    <p class="nota">Os avisos só funcionam pelo ícone da tela de início (regra do iPhone).</p>
+  </section>
+
+  <!-- 2. instalado, falta ligar os avisos e parear -->
+  <section id="tela-parear" class="cartao" hidden>
+    <h2>Ligar os avisos</h2>
+    <p class="nota" id="sem-suporte" hidden>Este aparelho não aceita avisos de app web. No iPhone, precisa do iOS 16.4 ou mais novo.</p>
+    <div id="passo-permissao">
+      <p>Primeiro, deixe a Ilha mandar notificações.</p>
+      <button id="btn-permissao" class="btn">Permitir avisos</button>
+    </div>
+    <div id="passo-codigo" hidden>
+      <p>No computador, clique no ícone da ilha › <b>Celular</b> › <b>Parear celular</b>. Digite aqui o código que aparecer.</p>
+      <label class="campo"><span>Código da ilha</span>
+        <input id="codigo" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="9" placeholder="XXXX-XXXX">
+      </label>
+      <label class="campo"><span>Seu e-mail (o mesmo que a ilha lê)</span>
+        <input id="email" type="email" autocomplete="email" spellcheck="false" placeholder="voce@gmail.com">
+      </label>
+      <button id="btn-enviar" class="btn">Enviar para a ilha</button>
+      <p class="nota">Vai abrir um e-mail já pronto para você mesmo. É só tocar em enviar. A ilha lê, confere o código e apaga o e-mail.</p>
+    </div>
+    <p class="erro" id="erro" hidden></p>
+  </section>
+
+  <!-- 3. pareado: lista de avisos -->
+  <section id="tela-avisos" hidden>
+    <div class="cab-lista">
+      <h2>Avisos</h2>
+      <button id="btn-limpar" class="link">Limpar</button>
+    </div>
+    <ul id="lista" class="lista"></ul>
+    <p class="vazio" id="vazio">Nenhum aviso ainda. Quando a ilha precisar de você, aparece aqui e na tela de bloqueio.</p>
+    <button id="btn-repar" class="link fraco">Parear de novo</button>
+  </section>
+
+  <p class="guarda">A ilha nunca pede senha nem cartão. O único código que você digita aqui é o de parear, que aparece na tela do seu computador.</p>
+</main>
+</body>
+</html>

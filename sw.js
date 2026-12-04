@@ -1,0 +1,74 @@
+// Service worker do app da Ilha: recebe o aviso, confere a assinatura da sua ilha e mostra a notificação.
+// Não fala com servidor nenhum: só guarda os avisos aqui no celular.
+importScripts('./config.js');
+
+const VERSAO = 'ilha-v1';
+const ARQUIVOS = ['./', './index.html', './app.js', './estilo.css', './config.js', './manifest.webmanifest', './icone-180.png', './icone-192.png', './icone-512.png'];
+
+self.addEventListener('install', (e) => { e.waitUntil(caches.open(VERSAO).then((c) => c.addAll(ARQUIVOS)).then(() => self.skipWaiting())); });
+self.addEventListener('activate', (e) => {
+  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== VERSAO).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+});
+// só os próprios arquivos do app; nada de fora
+self.addEventListener('fetch', (e) => {
+  const u = new URL(e.request.url);
+  if (e.request.method !== 'GET' || u.origin !== self.location.origin) return;
+  e.respondWith(fetch(e.request).then((r) => { const c = r.clone(); caches.open(VERSAO).then((x) => x.put(e.request, c)); return r; }).catch(() => caches.match(e.request)));
+});
+
+// ---------- banco local de avisos (IndexedDB) ----------
+function banco() {
+  return new Promise((ok, falha) => {
+    const r = indexedDB.open('ilha', 1);
+    r.onupgradeneeded = () => { const db = r.result; db.createObjectStore('avisos', { keyPath: 'n' }); };
+    r.onsuccess = () => ok(r.result); r.onerror = () => falha(r.error);
+  });
+}
+async function guardar(a) {
+  const db = await banco();
+  await new Promise((ok) => { const t = db.transaction('avisos', 'readwrite'); t.objectStore('avisos').put(a); t.oncomplete = ok; t.onerror = ok; });
+}
+async function jaVisto(n) {
+  const db = await banco();
+  return new Promise((ok) => { const r = db.transaction('avisos').objectStore('avisos').get(n); r.onsuccess = () => ok(!!r.result); r.onerror = () => ok(false); });
+}
+
+// ---------- assinatura ----------
+const deB64u = (s) => { const b = atob(String(s).replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((String(s).length + 3) % 4)); return Uint8Array.from(b, (c) => c.charCodeAt(0)); };
+let chave = null;
+async function conferir(dados, ass) {
+  if (!chave) chave = await crypto.subtle.importKey('raw', deB64u(self.ILHA.assinatura), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+  return crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, chave, deB64u(ass), new TextEncoder().encode(dados));
+}
+
+self.addEventListener('push', (e) => {
+  e.waitUntil((async () => {
+    let a = null;
+    try {
+      const p = e.data ? e.data.json() : null;
+      if (p && typeof p.d === 'string' && typeof p.s === 'string' && await conferir(p.d, p.s)) {
+        const x = JSON.parse(p.d);
+        const fresco = Math.abs(Date.now() - Number(x.ts)) < 48 * 3600000;
+        if (x.v === 1 && fresco && typeof x.n === 'string' && !(await jaVisto(x.n))) a = x;
+      }
+    } catch (err) { a = null; }
+    if (!a) {
+      // o iPhone exige mostrar algo a cada aviso; o que não veio da sua ilha é descartado e dito assim
+      return self.registration.showNotification('Ilha', { body: 'Chegou um aviso que não veio da sua ilha. Foi descartado.', icon: 'icone-192.png', tag: 'descartado' });
+    }
+    const aviso = { n: a.n, titulo: String(a.t || 'Ilha').slice(0, 80), texto: String(a.x || '').slice(0, 200), tipo: String(a.k || 'geral').slice(0, 12), ts: Number(a.ts) };
+    await guardar(aviso);
+    const abertos = await self.clients.matchAll({ type: 'window' });
+    abertos.forEach((c) => c.postMessage({ novo: true }));
+    return self.registration.showNotification(aviso.titulo, { body: aviso.texto, icon: 'icone-192.png', badge: 'icone-192.png', tag: aviso.n, timestamp: aviso.ts });
+  })());
+});
+
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  e.waitUntil((async () => {
+    const abertos = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    if (abertos.length) return abertos[0].focus();
+    return self.clients.openWindow('./');
+  })());
+});
