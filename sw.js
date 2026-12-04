@@ -2,7 +2,7 @@
 // Não fala com servidor nenhum: só guarda os avisos aqui no celular.
 importScripts('./config.js');
 
-const VERSAO = 'ilha-v1';
+const VERSAO = 'ilha-v3';
 const ARQUIVOS = ['./', './index.html', './app.js', './estilo.css', './config.js', './manifest.webmanifest', './icone-180.png', './icone-192.png', './icone-512.png'];
 
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(VERSAO).then((c) => c.addAll(ARQUIVOS)).then(() => self.skipWaiting())); });
@@ -19,8 +19,8 @@ self.addEventListener('fetch', (e) => {
 // ---------- banco local de avisos (IndexedDB) ----------
 function banco() {
   return new Promise((ok, falha) => {
-    const r = indexedDB.open('ilha', 1);
-    r.onupgradeneeded = () => { const db = r.result; db.createObjectStore('avisos', { keyPath: 'n' }); };
+    const r = indexedDB.open('ilha', 2);
+    r.onupgradeneeded = () => { const db = r.result; if (!db.objectStoreNames.contains('avisos')) db.createObjectStore('avisos', { keyPath: 'n' }); if (!db.objectStoreNames.contains('config')) db.createObjectStore('config'); };
     r.onsuccess = () => ok(r.result); r.onerror = () => falha(r.error);
   });
 }
@@ -55,6 +55,11 @@ self.addEventListener('push', (e) => {
     if (!a) {
       // o iPhone exige mostrar algo a cada aviso; o que não veio da sua ilha é descartado e dito assim
       return self.registration.showNotification('Ilha', { body: 'Chegou um aviso que não veio da sua ilha. Foi descartado.', icon: 'icone-192.png', tag: 'descartado' });
+    }
+    // aviso que traz a chave e o endereço do arquivo secreto das listas (assinado pela sua ilha, conferido acima)
+    if (a.k === 'chave' && a.e && /^[A-Za-z0-9_-]{43}$/.test(String(a.e.c)) && /^[0-9a-f]{20,40}$/.test(String(a.e.g))) {
+      const db = await banco();
+      await new Promise((ok) => { const t = db.transaction('config', 'readwrite'); t.objectStore('config').put({ chave: a.e.c, gist: a.e.g, em: Date.now() }, 'listas'); t.oncomplete = ok; t.onerror = ok; });
     }
     const aviso = { n: a.n, titulo: String(a.t || 'Ilha').slice(0, 80), texto: String(a.x || '').slice(0, 200), tipo: String(a.k || 'geral').slice(0, 12), ts: Number(a.ts) };
     await guardar(aviso);

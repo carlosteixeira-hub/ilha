@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://api.github.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -21,10 +21,9 @@
 </head>
 <body>
 <header class="topo">
-  <div class="pilula"><span class="traco"></span><span class="ponto" id="ponto"></span></div>
-  <div class="tit">
+    <div class="tit">
     <h1>Ilha</h1>
-    <p id="estado">Carregando…</p>
+    <p class="sub"><span class="ponto" id="ponto"></span><span id="estado">Carregando…</span></p>
   </div>
 </header>
 
@@ -62,13 +61,20 @@
     <p class="erro" id="erro" hidden></p>
   </section>
 
-  <!-- 3. pareado: lista de avisos -->
+  <!-- 3. pareado: o que precisa de você + avisos do dia -->
   <section id="tela-avisos" hidden>
-    <div class="cab-lista">
-      <h2>Avisos</h2>
-      <button id="btn-limpar" class="link">Limpar</button>
+    <div class="destaque" id="listas-bloco" hidden>
+      <div class="d-cab"><span>Listas rodando</span><time id="l-hora"></time></div>
+      <div id="l-linhas"></div>
+      <p class="l-nota" id="l-nota" hidden></p>
     </div>
-    <ul id="lista" class="lista"></ul>
+    <div class="destaque" id="destaque" hidden>
+      <div class="d-cab"><span>Precisa de você</span><time id="d-hora"></time></div>
+      <div class="d-corpo"><span class="ic ic-pedido" aria-hidden="true"></span><div><strong id="d-titulo"></strong><p id="d-texto"></p></div></div>
+      <div class="d-lista" id="d-lista" hidden><span>Última lista avisada</span><b id="d-lista-txt"></b></div>
+    </div>
+    <div class="cab-lista"><h2 class="sec" id="sec-titulo">Hoje</h2><button id="btn-limpar" class="link">Limpar</button></div>
+    <div id="grupos"></div>
     <p class="vazio" id="vazio">Nenhum aviso ainda. Quando a ilha precisar de você, aparece aqui e na tela de bloqueio.</p>
     <button id="btn-repar" class="link fraco">Parear de novo</button>
   </section>

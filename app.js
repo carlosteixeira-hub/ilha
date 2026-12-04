@@ -13,8 +13,8 @@
   // ---------- avisos guardados pelo service worker ----------
   function banco() {
     return new Promise((ok, falha) => {
-      const r = indexedDB.open('ilha', 1);
-      r.onupgradeneeded = () => { r.result.createObjectStore('avisos', { keyPath: 'n' }); };
+      const r = indexedDB.open('ilha', 2);
+      r.onupgradeneeded = () => { const db = r.result; if (!db.objectStoreNames.contains('avisos')) db.createObjectStore('avisos', { keyPath: 'n' }); if (!db.objectStoreNames.contains('config')) db.createObjectStore('config'); };
       r.onsuccess = () => ok(r.result); r.onerror = () => falha(r.error);
     });
   }
@@ -27,33 +27,119 @@
     await new Promise((ok) => { const t = db.transaction('avisos', 'readwrite'); t.objectStore('avisos').clear(); t.oncomplete = ok; });
     desenhar();
   }
-  const ROTULO = { listas: 'Listas', agentes: 'Agentes', email: 'E-mail', seguranca: 'Segurança', pareado: 'Ilha', teste: 'Teste', geral: 'Ilha' };
-  function quando(ts) {
-    const d = new Date(ts), hoje = new Date();
-    const h = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-    if (d.toDateString() === hoje.toDateString()) return h;
-    const ontem = new Date(hoje); ontem.setDate(hoje.getDate() - 1);
-    if (d.toDateString() === ontem.toDateString()) return 'ontem ' + h;
-    return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' ' + h;
+  const TIPO = { listas: 'listas', agentes: 'agentes', pedido: 'agentes', chave: 'ok', email: 'email', seguranca: 'seguranca', pareado: 'ok', teste: 'ok', geral: 'geral' };
+  const ICONE = {
+    listas: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>',
+    agentes: '<path d="M4 7h16M4 12h16M4 17h10"/>',
+    pedido: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
+    email: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+    seguranca: '<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/>',
+    ok: '<path d="m5 12 5 5 9-10"/>', chave: '<path d="m5 12 5 5 9-10"/>', teste: '<path d="m5 12 5 5 9-10"/>', pareado: '<path d="m5 12 5 5 9-10"/>', geral: '<circle cx="12" cy="12" r="3"/>'
+  };
+  const NS = 'http://www.w3.org/2000/svg';
+  function icone(tipo) {
+    const span = document.createElement('span'); span.className = 'ic c-' + (TIPO[tipo] || 'geral');
+    const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true');
+    // ícones fixos do próprio app (nunca vêm do aviso)
+    const tmp = new DOMParser().parseFromString('<svg xmlns="' + NS + '">' + (ICONE[tipo] || ICONE.geral) + '</svg>', 'image/svg+xml');
+    [...tmp.documentElement.childNodes].forEach((n) => svg.appendChild(document.importNode(n, true)));
+    span.appendChild(svg); return span;
+  }
+  const hora = (ts) => new Date(ts).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  function dia(ts) {
+    const d = new Date(ts), hoje = new Date(); const ontem = new Date(hoje); ontem.setDate(hoje.getDate() - 1);
+    if (d.toDateString() === hoje.toDateString()) return 'Hoje';
+    if (d.toDateString() === ontem.toDateString()) return 'Ontem';
+    return d.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit' });
+  }
+  function haQuanto(ts) {
+    const m = Math.round((Date.now() - ts) / 60000);
+    if (m < 1) return 'agora'; if (m < 60) return `há ${m} min`;
+    const h = Math.round(m / 60); return h < 24 ? `há ${h} h` : dia(ts).toLowerCase();
   }
   async function desenhar() {
     const lista = await avisos();
-    const ul = $('lista'); ul.textContent = '';
+    // destaque: o último pedido de agente das últimas 12 h
+    const ped = lista.find((a) => a.tipo === 'pedido' && Date.now() - a.ts < 12 * 3600000);
+    const lis = lista.find((a) => a.tipo === 'listas');
+    $('destaque').hidden = !ped && !lis;
+    const corpo = $('destaque').querySelector('.d-corpo');
+    corpo.hidden = !ped; $('destaque').querySelector('.d-cab').hidden = !ped;
+    if (ped) { $('d-hora').textContent = hora(ped.ts); $('d-titulo').textContent = ped.titulo; $('d-texto').textContent = (ped.texto ? ped.texto + ' ' : '') + 'Responda no computador.'; }
+    $('d-lista').hidden = !lis; $('d-lista').classList.toggle('so', !ped);
+    if (lis) $('d-lista-txt').textContent = lis.titulo.replace(/^Lista\s+/i, '').replace(/\s+quase no fim$/i, '') + ((lis.texto.match(/^(\d+) números/) || [])[1] ? ' · ' + lis.texto.match(/^(\d+) números/)[1] + ' rodando' : '');
+    // avisos agrupados por dia
+    const g = $('grupos'); g.textContent = '';
+    let atual = null, ul = null;
     for (const a of lista) {
-      const li = document.createElement('li'); li.className = 'aviso t-' + (ROTULO[a.tipo] ? a.tipo : 'geral');
-      const topo = document.createElement('div'); topo.className = 'av-topo';
-      const tag = document.createElement('span'); tag.className = 'tag'; tag.textContent = ROTULO[a.tipo] || 'Ilha';
-      const hr = document.createElement('time'); hr.textContent = quando(a.ts);
-      topo.append(tag, hr);
+      const d = dia(a.ts);
+      if (d !== atual) {
+        atual = d;
+        if (g.childNodes.length) { const h = document.createElement('h2'); h.className = 'sec'; h.textContent = d; g.append(h); } else $('sec-titulo').textContent = d;
+        ul = document.createElement('ul'); ul.className = 'lista'; g.append(ul);
+      }
+      const li = document.createElement('li'); li.className = 'aviso';
+      const txt = document.createElement('div');
       const t = document.createElement('strong'); t.textContent = a.titulo;
       const p = document.createElement('p'); p.textContent = a.texto;
-      li.append(topo, t, p); ul.append(li);
+      txt.append(t); if (a.texto) txt.append(p);
+      const tm = document.createElement('time'); tm.textContent = hora(a.ts);
+      li.append(icone(a.tipo), txt, tm); ul.append(li);
     }
     $('vazio').hidden = lista.length > 0;
+    $('sec-titulo').parentElement.hidden = lista.length === 0;
     const pareado = lista.some((a) => a.tipo === 'pareado') || guardado('pareado') === '1';
     if (lista.some((a) => a.tipo === 'pareado')) guardado('pareado', '1');
-    estado(pareado ? 'Ligada à sua ilha · avisos chegam com o app fechado' : 'Esperando a ilha confirmar o pareamento…', pareado);
+    desenharListas();
+    estado(pareado ? 'Ligada ao PC' + (lista.length ? ' · último aviso ' + haQuanto(lista[0].ts) : '') : 'Esperando a ilha confirmar o pareamento…', pareado);
   }
+
+  // ---------- listas ao vivo: arquivo secreto criptografado (só este celular tem a chave) ----------
+  async function configListas() {
+    const db = await banco();
+    return new Promise((ok) => { const r = db.transaction('config').objectStore('config').get('listas'); r.onsuccess = () => ok(r.result || null); r.onerror = () => ok(null); });
+  }
+  let chaveCripto = null;
+  async function lerListas() {
+    const cfg = await configListas();
+    if (!cfg || !/^[0-9a-f]{20,40}$/.test(cfg.gist)) return null;
+    if (!chaveCripto) chaveCripto = await crypto.subtle.importKey('raw', deB64u(cfg.chave), { name: 'AES-GCM' }, false, ['decrypt']);
+    const r = await fetch('https://api.github.com/gists/' + cfg.gist, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' });
+    if (!r.ok) throw new Error('GitHub ' + r.status);
+    const j = await r.json();
+    const f = j && j.files && j.files['ilha.txt'];
+    if (!f || typeof f.content !== 'string') throw new Error('arquivo vazio');
+    const bin = deB64u(f.content.trim());
+    const claro = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bin.slice(0, 12) }, chaveCripto, bin.slice(12)); // falha se alguém mexeu
+    const d = JSON.parse(new TextDecoder().decode(claro));
+    return d && d.v === 1 && Array.isArray(d.listas) ? d : null;
+  }
+  async function desenharListas() {
+    let d = null, erro = null;
+    try { d = await lerListas(); } catch (e) { erro = e; }
+    const bloco = $('listas-bloco');
+    if (!d) { bloco.hidden = true; return; }
+    bloco.hidden = false;
+    $('d-lista').hidden = true; // as listas já estão no bloco de cima
+    if ($('destaque').querySelector('.d-corpo').hidden) $('destaque').hidden = true;
+    $('l-hora').textContent = 'às ' + hora(d.ts);
+    const lin = $('l-linhas'); lin.textContent = '';
+    const rodando = d.listas.filter((l) => l.pend > 0).sort((a, b) => a.p - b.p);
+    for (const l of rodando.slice(0, 6)) {
+      const feito = Math.max(0, Math.min(100, Math.round(100 - l.p)));
+      const row = document.createElement('div'); row.className = 'l-linha';
+      const nome = document.createElement('b'); nome.textContent = l.n;
+      const pct = document.createElement('span'); pct.className = 'l-pct' + (l.pend <= 300 ? ' quase' : ''); pct.textContent = feito + '%';
+      const info = document.createElement('small'); info.textContent = l.pend.toLocaleString('pt-BR') + ' rodando · ' + l.at.toLocaleString('pt-BR') + ' atendidos';
+      const barra = document.createElement('div'); barra.className = 'l-barra'; const enc = document.createElement('span'); enc.style.width = feito + '%'; if (l.pend <= 300) enc.className = 'quase'; barra.append(enc);
+      row.append(nome, pct, info, barra); lin.append(row);
+    }
+    if (!rodando.length) { const p = document.createElement('p'); p.className = 'l-vazio'; p.textContent = 'Nenhuma lista rodando agora.'; lin.append(p); }
+    const velho = Date.now() - d.ts > 10 * 60000;
+    $('l-nota').hidden = !velho;
+    if (velho) $('l-nota').textContent = 'Última leitura às ' + hora(d.ts) + '. O computador pode estar desligado.';
+  }
+  setInterval(() => { if (!document.hidden && !$('tela-avisos').hidden) desenharListas(); }, 90000);
 
   // ---------- inscrever e parear ----------
   let reg = null;
