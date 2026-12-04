@@ -104,7 +104,9 @@
     const cfg = await configListas();
     if (!cfg || !/^[0-9a-f]{20,40}$/.test(cfg.gist)) return null;
     if (!chaveCripto) chaveCripto = await crypto.subtle.importKey('raw', deB64u(cfg.chave), { name: 'AES-GCM' }, false, ['decrypt']);
-    const dono = /^[A-Za-z0-9-]{1,39}$/.test(cfg.dono || '') ? cfg.dono : null;
+    // dono do arquivo: o que veio no aviso; se faltar, o próprio endereço do app (dono.github.io)
+    const doSite = /^([A-Za-z0-9-]{1,39})\.github\.io$/.exec(location.hostname);
+    const dono = /^[A-Za-z0-9-]{1,39}$/.test(cfg.dono || '') ? cfg.dono : (doSite ? doSite[1] : null);
     if (!dono) return null;
     const r = await fetch('https://gist.githubusercontent.com/' + dono + '/' + cfg.gist + '/raw/ilha.txt?t=' + Date.now(), { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' });
     if (!r.ok) throw new Error('GitHub ' + r.status);
@@ -117,6 +119,11 @@
     let d = null, erro = null;
     try { d = await lerListas(); } catch (e) { erro = e; }
     const bloco = $('listas-bloco');
+    if (!d && erro) { // tem chave mas não conseguiu ler: mostra o motivo em vez de sumir
+      bloco.hidden = false; $('l-linhas').textContent = ''; $('l-hora').textContent = '';
+      $('l-nota').hidden = false; $('l-nota').textContent = 'Não consegui ler as listas agora (' + String(erro.message || erro).slice(0, 60) + '). Tento de novo em 1 minuto e meio.';
+      return;
+    }
     if (!d) { bloco.hidden = true; return; }
     bloco.hidden = false;
     $('d-lista').hidden = true; // as listas já estão no bloco de cima
