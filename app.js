@@ -104,12 +104,11 @@
     const cfg = await configListas();
     if (!cfg || !/^[0-9a-f]{20,40}$/.test(cfg.gist)) return null;
     if (!chaveCripto) chaveCripto = await crypto.subtle.importKey('raw', deB64u(cfg.chave), { name: 'AES-GCM' }, false, ['decrypt']);
-    const r = await fetch('https://api.github.com/gists/' + cfg.gist, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' });
+    const dono = /^[A-Za-z0-9-]{1,39}$/.test(cfg.dono || '') ? cfg.dono : null;
+    if (!dono) return null;
+    const r = await fetch('https://gist.githubusercontent.com/' + dono + '/' + cfg.gist + '/raw/ilha.txt?t=' + Date.now(), { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' });
     if (!r.ok) throw new Error('GitHub ' + r.status);
-    const j = await r.json();
-    const f = j && j.files && j.files['ilha.txt'];
-    if (!f || typeof f.content !== 'string') throw new Error('arquivo vazio');
-    const bin = deB64u(f.content.trim());
+    const bin = deB64u((await r.text()).trim());
     const claro = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bin.slice(0, 12) }, chaveCripto, bin.slice(12)); // falha se alguém mexeu
     const d = JSON.parse(new TextDecoder().decode(claro));
     return d && d.v === 1 && Array.isArray(d.listas) ? d : null;
