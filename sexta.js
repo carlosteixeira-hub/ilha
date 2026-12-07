@@ -64,6 +64,7 @@
     const n = $('sexta-n'); n.hidden = !p.length; n.textContent = String(p.length);
     const u = p[p.length - 1];
     ilha().pendente(u ? { agente: u.tipo === 'confirmar' ? 'Sexta' : u.agente, titulo: u.titulo } : null);
+    if (ilha().pendentes) ilha().pendentes(p.map((m) => ({ agente: m.tipo === 'confirmar' ? 'Sexta' : m.agente, titulo: m.titulo })));
     ilha().pensando(conversa.some((m) => m.pensando && Date.now() - m.ts < 5 * 60000));
   }
   // foto das listas no momento da resposta (só nomes e contagens, do arquivo criptografado que o app já lê)
@@ -237,10 +238,7 @@
 
   // ---------- abas ----------
   async function abrirSexta() {
-    $('tela-avisos').hidden = true; $('tela-sexta').hidden = false;
-    $('aba-avisos').classList.remove('ativa'); $('aba-sexta').classList.add('ativa');
-    $('aba-avisos').setAttribute('aria-pressed', 'false'); $('aba-sexta').setAttribute('aria-pressed', 'true');
-    document.dispatchEvent(new CustomEvent('ilha:aba', { detail: 'sexta' }));
+    document.dispatchEvent(new CustomEvent('ilha:ir', { detail: 'sexta' })); // o app (app.js) mostra a tela e marca a aba
     const ok = await preparar();
     $('s-sem').hidden = ok; $('s-rod').hidden = !ok;
     await carregar(); desenhar();
@@ -255,8 +253,8 @@
 
   // abre direto na Sexta quando veio de um aviso dela
   let abrirNaSexta = location.hash === '#sexta';
-  new MutationObserver(() => { if (abrirNaSexta && !$('tela-avisos').hidden) { abrirNaSexta = false; abrirSexta(); } })
-    .observe($('tela-avisos'), { attributes: true, attributeFilter: ['hidden'] });
+  new MutationObserver(() => { if (abrirNaSexta && !$('abas').hidden) { abrirNaSexta = false; abrirSexta(); } })
+    .observe($('abas'), { attributes: true, attributeFilter: ['hidden'] });
 
   // ao abrir o app: carrega a conversa (para a ilha mostrar pendências) e confere o PC
   (async () => { if (await preparar()) { await carregar(); atualizarIlha(); receber(); } })();
