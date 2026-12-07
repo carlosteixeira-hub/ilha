@@ -146,6 +146,10 @@ h2 { font-size: 17px; font-weight: 650; }
 .p-bt button { height: 38px; padding: 0 18px; border-radius: 19px; font-weight: 600; font-size: 14px; background: var(--sup2); transition: transform .12s var(--suave); }
 .p-bt button.sim { background: var(--forte); color: #000; }
 .p-bt button:active { transform: scale(.96); }
+.p-resp { display: flex; gap: 8px; padding-left: 45px; }
+.p-resp input { flex: 1; min-width: 0; height: 38px; padding: 0 14px; border-radius: 19px; border: 0; background: var(--sup2); color: inherit; font: inherit; font-size: 16px; }
+.p-resp button { height: 38px; padding: 0 16px; border-radius: 19px; font-weight: 600; font-size: 14px; background: var(--forte); color: #000; }
+.p-resp button:active { transform: scale(.96); }
 .feito { display: flex; align-items: center; gap: 8px; padding-left: 45px; font-size: 13px; color: var(--medio); }
 .feito i { width: 16px; height: 16px; border-radius: 50%; background: var(--verde); position: relative; flex: none; }
 .feito i.nao { background: var(--apagado); }
