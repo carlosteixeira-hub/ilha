@@ -1,8 +1,9 @@
 // Service worker do app da Ilha: recebe o aviso, confere a assinatura da sua ilha e mostra a notificação.
 // Não fala com servidor nenhum: só guarda os avisos aqui no celular.
+// Avisos assinados pela NUVEM da ilha (chave que a própria ilha mandou, assinada) só valem se forem do tipo "listas".
 importScripts('./config.js');
 
-const VERSAO = 'ilha-v8';
+const VERSAO = 'ilha-v9';
 const ARQUIVOS = ['./', './index.html', './app.js', './sexta.js', './estilo.css', './config.js', './manifest.webmanifest', './icone-180.png', './icone-192.png', './icone-512.png'];
 
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(VERSAO).then((c) => c.addAll(ARQUIVOS)).then(() => self.skipWaiting())); });
@@ -41,13 +42,30 @@ async function conferir(dados, ass) {
   return crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, chave, deB64u(ass), new TextEncoder().encode(dados));
 }
 
+// chave da nuvem: chegou num aviso assinado pela ilha (tipo "nuvem") e fica guardada aqui no celular
+let chaveNuvem = null, chaveNuvemDe = null;
+async function conferirNuvem(dados, ass) {
+  const db = await banco();
+  const c = await new Promise((ok) => { const r = db.transaction('config').objectStore('config').get('nuvem'); r.onsuccess = () => ok(r.result || null); r.onerror = () => ok(null); });
+  if (!c || !/^[A-Za-z0-9_-]{87}$/.test(String(c.p || ''))) return false;
+  if (!chaveNuvem || chaveNuvemDe !== c.p) { chaveNuvem = await crypto.subtle.importKey('raw', deB64u(c.p), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']); chaveNuvemDe = c.p; }
+  return crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, chaveNuvem, deB64u(ass), new TextEncoder().encode(dados));
+}
+
 self.addEventListener('push', (e) => {
   e.waitUntil((async () => {
     let a = null;
     try {
       const p = e.data ? e.data.json() : null;
-      if (p && typeof p.d === 'string' && typeof p.s === 'string' && await conferir(p.d, p.s)) {
-        const x = JSON.parse(p.d);
+      let x = null;
+      if (p && typeof p.d === 'string' && typeof p.s === 'string') {
+        if (await conferir(p.d, p.s)) x = JSON.parse(p.d);
+        else if (p.o === 'nuvem' && await conferirNuvem(p.d, p.s)) {
+          const y = JSON.parse(p.d);
+          if (y && y.k === 'listas' && !y.e) x = y; // da nuvem, só aviso de listas e sem dados extras
+        }
+      }
+      if (x) {
         const fresco = Math.abs(Date.now() - Number(x.ts)) < 48 * 3600000;
         if (x.v === 1 && fresco && typeof x.n === 'string' && !(await jaVisto(x.n))) a = x;
       }
@@ -60,6 +78,11 @@ self.addEventListener('push', (e) => {
     if (a.k === 'chave' && a.e && /^[A-Za-z0-9_-]{43}$/.test(String(a.e.c)) && /^[0-9a-f]{20,40}$/.test(String(a.e.g))) {
       const db = await banco();
       await new Promise((ok) => { const t = db.transaction('config', 'readwrite'); t.objectStore('config').put({ chave: a.e.c, gist: a.e.g, dono: /^[A-Za-z0-9-]{1,39}$/.test(String(a.e.u || '')) ? a.e.u : '', em: Date.now() }, 'listas'); t.oncomplete = ok; t.onerror = ok; });
+    }
+    // aviso (assinado pela sua ilha) que traz a chave da nuvem, para os avisos das listas com o PC desligado
+    if (a.k === 'nuvem' && a.e && /^[A-Za-z0-9_-]{87}$/.test(String(a.e.p))) {
+      const db = await banco();
+      await new Promise((ok) => { const t = db.transaction('config', 'readwrite'); t.objectStore('config').put({ p: a.e.p, em: Date.now() }, 'nuvem'); t.oncomplete = ok; t.onerror = ok; });
     }
     // aviso que liga a Sexta neste celular: a chave do aparelho e o endereço da caixa de correio (assinado pela sua ilha)
     if (a.k === 'sexta' && a.e && /^[A-Za-z0-9_-]{43}$/.test(String(a.e.a)) && /^https:\/\/[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev$/.test(String(a.e.w))) {
