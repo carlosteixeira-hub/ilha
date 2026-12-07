@@ -15,10 +15,10 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icone-180.png">
 <link rel="icon" href="icone-192.png">
-<link rel="stylesheet" href="estilo.css?v=11">
-<script src="config.js?v=11"></script>
-<script src="app.js?v=11" defer></script>
-<script src="sexta.js?v=11" defer></script>
+<link rel="stylesheet" href="estilo.css?v=12">
+<script src="config.js?v=12"></script>
+<script src="app.js?v=12" defer></script>
+<script src="sexta.js?v=12" defer></script>
 </head>
 <body>
 <header class="topo" id="topo">
@@ -78,12 +78,22 @@
     </div>
 
     <div class="bloco">
-      <div class="bloco-cab"><h2>Agentes</h2></div>
+      <div class="bloco-cab"><h2>Agentes</h2><button type="button" class="mais" data-ir="agentes">Mandar tarefa</button></div>
       <div class="agentes" id="agentes"></div>
       <div class="pendente" id="pendente" hidden>
         <div><small id="pend-quem"></small><strong id="pend-titulo"></strong></div>
         <button type="button" class="b-menta" id="pend-btn">Responder</button>
       </div>
+    </div>
+
+    <div class="bloco">
+      <div class="bloco-cab"><h2>Computador</h2></div>
+      <div class="atalhos" id="atalhos">
+        <button type="button" data-cmd="ler_listas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4M21 4v5h-5"/></svg>Ler listas agora</button>
+        <button type="button" data-cmd="pausar" id="cmd-pausa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M3 3l18 18"/></svg><span>Pausar avisos 1h</span></button>
+        <button type="button" data-cmd="reiniciar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9M6.4 6.4a8 8 0 1 0 11.2 0"/></svg>Reiniciar a ilha</button>
+      </div>
+      <p class="cmd-nota" id="cmd-nota" hidden></p>
     </div>
 
     <div class="bloco">
@@ -95,8 +105,41 @@
 
   <!-- 4. listas -->
   <section id="tela-listas" class="tela" hidden>
-    <div class="caixa" id="todas-listas"></div>
-    <p class="vazio" id="listas-vazio" hidden>Nenhuma lista lida ainda. Com o computador ligado (ou a nuvem lendo o O2), elas aparecem aqui.</p>
+    <div class="seg" role="tablist">
+      <button type="button" role="tab" data-seg="andamento" class="ativa" aria-selected="true">Andamento</button>
+      <button type="button" role="tab" data-seg="relatorio" aria-selected="false">Relatório</button>
+    </div>
+    <div id="seg-andamento" class="tela">
+      <div class="caixa" id="todas-listas"></div>
+      <p class="vazio" id="listas-vazio" hidden>Nenhuma lista lida ainda. Com o computador ligado (ou a nuvem lendo o O2), elas aparecem aqui.</p>
+    </div>
+    <div id="seg-relatorio" class="tela" hidden>
+      <div class="resumo" id="rel-total">
+        <div><b id="rel-disc">–</b><span>discados</span></div>
+        <div><b id="rel-at">–</b><span>atendidos</span></div>
+        <div><b id="rel-taxa">–</b><span>atendimento</span></div>
+      </div>
+      <div class="caixa" id="rel-listas"></div>
+      <p class="l-nota" id="rel-nota"></p>
+      <button type="button" class="btn" id="rel-comp">Compartilhar no WhatsApp</button>
+    </div>
+  </section>
+
+  <!-- 4b. agentes: o que cada um está fazendo + mandar tarefa (precisa do PC ligado) -->
+  <section id="tela-agentes" class="tela" hidden>
+    <form class="cartao" id="t-form" autocomplete="off">
+      <h2>Nova tarefa</h2>
+      <div class="chips" id="t-agentes" role="radiogroup" aria-label="Para qual agente"></div>
+      <textarea id="t-texto" class="area" rows="3" maxlength="1500" placeholder="O que o agente deve fazer?" aria-label="Tarefa"></textarea>
+      <button class="btn" id="t-enviar">Mandar</button>
+      <p class="nota" id="t-nota">O agente trabalha no computador. Se ele precisar de você, a pergunta aparece na Sexta.</p>
+    </form>
+    <div class="bloco">
+      <div class="bloco-cab"><h2>Agora</h2><small class="l-hora" id="a-hora"></small></div>
+      <div class="caixa" id="a-lista"></div>
+      <p class="vazio" id="a-vazio" hidden>Nenhum agente trabalhando agora.</p>
+    </div>
+    <p class="vazio" id="a-off" hidden>Com o computador desligado não dá para ver nem mandar tarefas. Ligue o PC com a ilha aberta.</p>
   </section>
 
   <!-- 5. avisos -->
@@ -114,7 +157,7 @@
       <button id="btn-repar" class="btn fraco">Parear de novo</button>
     </div>
     <p class="guarda">A ilha nunca pede senha nem cartão. O único código que você digita aqui é o de parear, que aparece na tela do seu computador.</p>
-    <p class="guarda">Ilha · app v11</p>
+    <p class="guarda">Ilha · app v12</p>
   </section>
 
   <!-- 7. conversa com a Sexta -->
