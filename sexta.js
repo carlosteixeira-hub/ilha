@@ -77,6 +77,7 @@
 
   function el(tag, cls, texto) { const e = document.createElement(tag); if (cls) e.className = cls; if (texto != null) e.textContent = texto; return e; }
   function orbe(cls) { return el('span', 'orbe ' + cls); }
+  const rascunhos = new Map(); // resposta digitada que ainda não foi enviada (não some quando a tela redesenha)
   function desenhar() {
     const box = $('s-msgs'); box.textContent = '';
     let anterior = 0;
@@ -93,7 +94,7 @@
         c.append(cab);
         if (m.tipo === 'pedido' && m.texto && m.texto !== m.titulo) c.append(el('p', 'p-det', m.texto));
         if (m.feito) {
-          const f = el('div', 'feito'); const sim = m.feito === 'Sim, pode' || (m.tipo === 'pedido' && (m.opcoes || [])[0] === m.feito);
+          const f = el('div', 'feito'); const sim = m.feito === 'Sim, pode' || (m.tipo === 'pedido' && ((m.opcoes || [])[0] === m.feito || !(m.opcoes || []).includes(m.feito)));
           f.append(el('i', sim ? '' : 'nao'), el('span', null, m.tipo === 'confirmar' ? (sim ? 'Você autorizou' : 'Você não autorizou') : 'Você respondeu: ' + m.feito));
           c.append(f);
         } else if (Date.now() - m.ts > 30 * 60000) {
@@ -106,7 +107,19 @@
             b.addEventListener('click', () => responderCartao(m, valor));
             bt.append(b);
           });
-          c.append(bt);
+          if (opcoes.length) c.append(bt);
+          // pedido de agente: também dá para responder digitando
+          if (m.tipo === 'pedido') {
+            const f = el('form', 'p-resp'); f.autocomplete = 'off';
+            const campo = el('input'); campo.type = 'text'; campo.maxLength = 500; campo.enterKeyHint = 'send';
+            campo.placeholder = opcoes.length ? 'Ou responda digitando' : 'Digite a sua resposta';
+            campo.value = rascunhos.get(m.id) || '';
+            campo.addEventListener('input', () => rascunhos.set(m.id, campo.value));
+            const b = el('button', 'sim', 'Enviar'); b.type = 'submit';
+            f.append(campo, b);
+            f.addEventListener('submit', (e) => { e.preventDefault(); const t = campo.value.trim().slice(0, 500); if (t) { rascunhos.delete(m.id); responderCartao(m, t); } });
+            c.append(f);
+          }
         }
         box.append(c); continue;
       }
