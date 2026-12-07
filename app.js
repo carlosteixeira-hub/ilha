@@ -1,4 +1,5 @@
 // App da Ilha (modelo 2 "painel"): início, listas, Sexta, avisos e ajustes, com a barra embaixo. A conversa fica em sexta.js.
+// v12: relatório das listas (com compartilhar), agentes (ver o que fazem e mandar tarefa) e atalhos do computador.
 // Tudo que vem de fora (avisos, listas) é mostrado só como texto; nada vira HTML nem código.
 (function () {
   const $ = (id) => document.getElementById(id);
@@ -12,13 +13,13 @@
   const feitoDe = (l) => Math.max(0, Math.min(100, Math.round(100 - l.p)));
 
   // ---------- estado da tela (um lugar só) ----------
-  const st = { app: { texto: 'Carregando…', ponto: '' }, pc: null, pcVisto: null, listas: null, pendentes: [], pensando: false, aba: 'inicio' };
+  const st = { app: { texto: 'Carregando…', ponto: '' }, pc: null, pcVisto: null, listas: null, pendentes: [], pensando: false, aba: 'inicio', detalhe: null, painel: null };
 
   // ---------- topo: saudação + selo do PC ----------
   function desenharTopo() {
     const h = new Date().getHours();
     const dentro = !$('abas').hidden;
-    const titulos = { inicio: h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite', listas: 'Listas', sexta: 'Sexta', avisos: 'Avisos', ajustes: 'Ajustes' };
+    const titulos = { inicio: h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite', listas: 'Listas', sexta: 'Sexta', avisos: 'Avisos', ajustes: 'Ajustes', agentes: 'Agentes' };
     $('saudacao').textContent = dentro ? titulos[st.aba] || 'Ilha' : 'Ilha';
     const d = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
     $('data-hoje').textContent = d.charAt(0).toUpperCase() + d.slice(1);
@@ -32,7 +33,7 @@
   function erro(txt) { const e = $('erro'); e.textContent = txt || ''; e.hidden = !txt; }
 
   // ---------- navegação ----------
-  const TELAS = { inicio: 'tela-inicio', listas: 'tela-listas', sexta: 'tela-sexta', avisos: 'tela-avisos', ajustes: 'tela-ajustes' };
+  const TELAS = { inicio: 'tela-inicio', listas: 'tela-listas', sexta: 'tela-sexta', avisos: 'tela-avisos', ajustes: 'tela-ajustes', agentes: 'tela-agentes' };
   const TODAS = ['tela-instalar', 'tela-parear', ...Object.values(TELAS)];
   function mostrar(id) {
     TODAS.forEach((t) => { $(t).hidden = t !== id; });
@@ -53,6 +54,8 @@
     window.scrollTo(0, 0);
     if (aba === 'avisos' || aba === 'inicio') desenhar();
     if (aba === 'listas') desenharListas();
+    if (aba === 'agentes') { desenharTelaAgentes(); lerPainel(true); }
+    if (aba === 'inicio') lerPainel(false);
   }
   document.querySelectorAll('#abas button[data-aba]').forEach((b) => b.addEventListener('click', () => ir(b.dataset.aba)));
   document.querySelectorAll('[data-ir]').forEach((b) => b.addEventListener('click', () => ir(b.dataset.ir)));
@@ -63,7 +66,7 @@
 
   // a conversa (sexta.js) conversa com o app por aqui
   window.IlhaApp = {
-    pc: (pc) => { st.pc = pc ? !!pc.vivo : null; st.pcVisto = pc && pc.visto; desenharTopo(); desenharAgentes(); },
+    pc: (pc) => { const antes = st.pc; st.pc = pc ? !!pc.vivo : null; st.pcVisto = pc && pc.visto; desenharTopo(); desenharAgentes(); desenharAtalhos(); if (antes !== st.pc && st.aba === 'agentes') desenharTelaAgentes(); },
     pendente: () => {},
     pendentes: (lista) => { st.pendentes = Array.isArray(lista) ? lista : []; desenharAgentes(); },
     pensando: (v) => { st.pensando = !!v; $('orbe-nav').classList.toggle('pensa', st.pensando); },
@@ -81,6 +84,8 @@
     const porAgente = new Map();
     for (const p of st.pendentes) { const k = String(p.agente || 'Sexta'); porAgente.set(k, (porAgente.get(k) || 0) + 1); }
     let n = 0;
+    // quem está trabalhando (do painel), depois de quem está esperando você
+    const trabalhando = st.pc === true && st.painel ? st.painel.agentes.filter((a) => a.situacao === 'trabalhando' && !porAgente.has(a.agente)) : [];
     for (const [nome, qtd] of porAgente) {
       if (n++ >= 3) break;
       const b = el('button', 'ag'); b.type = 'button';
@@ -92,7 +97,14 @@
       b.addEventListener('click', abrirSexta);
       box.append(b);
     }
-    if (!porAgente.size) box.append(el('p', 'ag-nota', 'Nenhum agente esperando você agora.'));
+    for (const a of trabalhando) {
+      if (n++ >= 3) break;
+      const b = el('button', 'ag'); b.type = 'button';
+      b.append(el('span', 'ag-av trab', String(a.agente).trim().charAt(0).toUpperCase()), el('b', null, a.agente), el('small', 'trab', 'trabalhando'));
+      b.addEventListener('click', () => ir('agentes'));
+      box.append(b);
+    }
+    if (!porAgente.size && !trabalhando.length) box.append(el('p', 'ag-nota', 'Nenhum agente esperando você agora.'));
     const u = st.pendentes[st.pendentes.length - 1];
     $('pendente').hidden = !u;
     if (u) {
@@ -208,6 +220,7 @@
   async function lerListas() {
     const [g, n] = await Promise.allSettled([lerListasPC(), lerListasNuvem()]);
     const a = g.status === 'fulfilled' ? g.value : null, b = n.status === 'fulfilled' ? n.value : null;
+    if (a && a.listas.some((l) => l.proc != null || l.na != null)) st.detalhe = a; // o relatório usa o arquivo do PC (tem ocupado, não atenderam...)
     if (!a && !b) { if (g.status === 'rejected') throw g.reason; return null; }
     if (!a || (b && b.ts > a.ts)) return b;
     return a;
@@ -286,8 +299,157 @@
     nota.hidden = !velho && !falha;
     if (velho) nota.textContent = 'Última leitura às ' + hora(d.ts) + (d.fonte === 'nuvem' ? '. A nuvem não está conseguindo ler o O2 agora.' : '. O computador pode estar desligado.');
     else if (!falha) nota.hidden = true;
+    desenharRelatorio();
   }
   setInterval(() => { if (!document.hidden && !$('abas').hidden) desenharListas(); }, 90000);
+
+  // ---------- relatório das listas ----------
+  const pctTxt = (a, b) => (b ? (Math.round((a / b) * 1000) / 10).toLocaleString('pt-BR') + '%' : '–');
+  const ou0 = (v) => Number(v) || 0;
+  function linhasRelatorio() {
+    const d = st.detalhe || st.listas;
+    if (!d) return null;
+    const ls = [...d.listas].sort((x, y) => (y.pend > 0) - (x.pend > 0)).slice(0, 12).map((l) => {
+      const disc = l.proc != null ? ou0(l.proc) : Math.max(0, ou0(l.tot) - ou0(l.pend));
+      const outros = ['ind', 'inv', 'fa', 'bl'].reduce((s2, k) => s2 + ou0(l[k]), 0);
+      return { n: l.n, rodando: l.pend > 0, pend: ou0(l.pend), tot: ou0(l.tot), disc, at: ou0(l.at), na: l.na != null ? ou0(l.na) : null, oc: l.oc != null ? ou0(l.oc) : null, outros: l.na != null ? outros : null };
+    });
+    return { ts: d.ts, detalhe: d === st.detalhe, ls };
+  }
+  function desenharRelatorio() {
+    const R = linhasRelatorio(); const box = $('rel-listas'); box.textContent = '';
+    if (!R || !R.ls.length) { $('rel-total').hidden = true; $('rel-comp').hidden = true; $('rel-nota').textContent = 'O relatório aparece quando a ilha ler as listas do O2.'; return; }
+    $('rel-total').hidden = false; $('rel-comp').hidden = false;
+    const disc = R.ls.reduce((s2, l) => s2 + l.disc, 0), at = R.ls.reduce((s2, l) => s2 + l.at, 0);
+    $('rel-disc').textContent = num(disc); $('rel-at').textContent = num(at); $('rel-taxa').textContent = pctTxt(at, disc);
+    for (const l of R.ls) {
+      const row = el('div', 'rel');
+      const cab = el('div', 'rel-cab'); const tx = el('span', null, pctTxt(l.at, l.disc)); tx.append(el('small', null, 'atend.'));
+      cab.append(el('strong', null, l.n), tx); row.append(cab);
+      const g = el('div', 'rel-nums');
+      const caixa = (v, t) => { const c = el('div'); c.append(el('b', null, v == null ? '–' : num(v)), el('span', null, t)); g.append(c); };
+      caixa(l.at, 'atendidos'); caixa(l.na, 'não atend.'); caixa(l.oc, 'ocupado'); caixa(l.outros, 'outros');
+      row.append(g, el('small', null, num(l.disc) + ' discados de ' + num(l.tot) + (l.rodando ? ' · ' + num(l.pend) + ' faltam' : ' · terminou')));
+      box.append(row);
+    }
+    $('rel-nota').textContent = 'Leitura das ' + hora(R.ts) + '.' + (R.detalhe ? '' : ' Ocupado e não atenderam aparecem quando o computador ler o O2 pela API.') + ' "Outros" soma indisponível, inválido, falha e bloqueado.';
+  }
+  function textoRelatorio() {
+    const R = linhasRelatorio(); if (!R) return '';
+    const d = new Date(R.ts);
+    const linhas = ['*Relatório das listas* · ' + d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' às ' + hora(R.ts), ''];
+    for (const l of R.ls) {
+      let t = `*${l.n}*${l.rodando ? '' : ' (terminou)'}: ${num(l.disc)} discados · ${num(l.at)} atendidos (${pctTxt(l.at, l.disc)})`;
+      if (l.na != null) t += ` · ${num(l.na)} não atenderam · ${num(l.oc)} ocupado`;
+      if (l.rodando) t += ` · ${num(l.pend)} faltam`;
+      linhas.push(t);
+    }
+    const disc = R.ls.reduce((s2, l) => s2 + l.disc, 0), at = R.ls.reduce((s2, l) => s2 + l.at, 0);
+    linhas.push('', `*Total:* ${num(disc)} discados · ${num(at)} atendidos (${pctTxt(at, disc)})`);
+    return linhas.join('\n');
+  }
+  $('rel-comp').addEventListener('click', async () => {
+    const texto = textoRelatorio(); if (!texto) return;
+    if (navigator.share) { try { await navigator.share({ text: texto }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+    location.href = 'https://wa.me/?text=' + encodeURIComponent(texto);
+  });
+  document.querySelectorAll('[data-seg]').forEach((b) => b.addEventListener('click', () => {
+    document.querySelectorAll('[data-seg]').forEach((x) => { const a = x === b; x.classList.toggle('ativa', a); x.setAttribute('aria-selected', String(a)); });
+    $('seg-andamento').hidden = b.dataset.seg !== 'andamento'; $('seg-relatorio').hidden = b.dataset.seg !== 'relatorio';
+    if (b.dataset.seg === 'relatorio') desenharRelatorio();
+  }));
+
+  // ---------- agentes: o que cada um está fazendo e mandar tarefa (pela Sexta: canal criptografado com a ilha) ----------
+  const canal = () => window.IlhaCanal || null;
+  let lendoPainel = false, painelEm = 0;
+  async function lerPainel(forcar) {
+    if (lendoPainel || !canal() || st.pc === false) return;
+    if (!forcar && Date.now() - painelEm < 30000) return;
+    lendoPainel = true; painelEm = Date.now();
+    try {
+      const m = await canal().painel();
+      st.painel = { ts: Date.now(), agentes: Array.isArray(m.agentes) ? m.agentes.slice(0, 12) : [], disponiveis: Array.isArray(m.disponiveis) ? m.disponiveis.map(String).slice(0, 12) : [], pausaAte: Number(m.pausaAte) || 0, ocupado: !!m.ocupado };
+    } catch { /* PC desligado ou sem resposta: fica com o último */ } finally { lendoPainel = false; }
+    desenharAgentes(); desenharAtalhos(); if (st.aba === 'agentes') desenharTelaAgentes();
+  }
+  setInterval(() => { if (document.hidden || $('abas').hidden) return; if (st.aba === 'agentes') lerPainel(true); else if (st.aba === 'inicio') lerPainel(false); }, 6000);
+  let agenteEscolhido = null, mandando = false;
+  function desenharTelaAgentes() {
+    const off = st.pc === false;
+    $('a-off').hidden = !off; $('t-form').hidden = off; $('a-lista').parentElement.hidden = off;
+    if (off) return;
+    const P = st.painel;
+    // escolher o agente
+    const chips = $('t-agentes'); chips.textContent = '';
+    const nomes = P ? P.disponiveis : [];
+    if (agenteEscolhido && !nomes.includes(agenteEscolhido)) agenteEscolhido = null;
+    if (!agenteEscolhido && nomes.length) agenteEscolhido = nomes.find((x) => /^douglas$/i.test(x)) || nomes[0];
+    for (const nome of nomes) {
+      const b = el('button', null, nome); b.type = 'button'; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(nome === agenteEscolhido));
+      b.addEventListener('click', () => { agenteEscolhido = nome; desenharTelaAgentes(); });
+      chips.append(b);
+    }
+    if (!nomes.length) chips.append(el('p', 'nota', P ? 'Nenhum agente instalado na ilha.' : 'Carregando os agentes…'));
+    $('t-enviar').disabled = mandando || !agenteEscolhido || !!(P && P.ocupado);
+    $('t-enviar').textContent = mandando ? 'Mandando…' : P && P.ocupado ? 'Esperando a tarefa atual terminar' : agenteEscolhido ? 'Mandar para o ' + agenteEscolhido : 'Mandar';
+    // o que cada um está fazendo
+    const lista = $('a-lista'); lista.textContent = '';
+    const ags = P ? P.agentes : [];
+    $('a-vazio').hidden = !P || ags.length > 0; lista.hidden = !ags.length;
+    $('a-hora').textContent = P ? 'atualizado às ' + hora(P.ts) : '';
+    for (const a of ags) {
+      const sit = /esperando/.test(a.situacao) ? 'esperando' : a.situacao === 'terminou' ? 'terminou' : 'trabalhando';
+      const row = el('div', 'at');
+      row.append(el('span', 'ag-av' + (sit === 'trabalhando' ? ' trab' : sit === 'esperando' ? ' espera' : ''), String(a.agente || '?').trim().charAt(0).toUpperCase()));
+      const d = el('div'); const cab = el('strong', null, String(a.agente || '')); d.append(cab, el('em', sit, sit === 'esperando' ? 'esperando você' : sit));
+      const det = sit === 'esperando' ? a.pergunta : sit === 'terminou' ? a.resultado : (a.agora || a.tarefa);
+      if (det) d.append(el('p', null, String(det).slice(0, 300)));
+      if (a.ha) d.append(el('small', null, String(a.ha)));
+      if (sit === 'esperando') { d.style.cursor = 'pointer'; d.addEventListener('click', () => document.dispatchEvent(new CustomEvent('ilha:abrir-sexta'))); }
+      row.append(d); lista.append(row);
+    }
+  }
+  $('t-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const texto = $('t-texto').value.trim();
+    if (!texto || !agenteEscolhido || mandando || !canal()) return;
+    mandando = true; desenharTelaAgentes();
+    const nota = $('t-nota');
+    try {
+      const m = await canal().tarefa(agenteEscolhido, texto);
+      nota.textContent = String(m.texto || (m.ok ? 'Mandei.' : 'Não deu para mandar.'));
+      nota.className = m.ok ? 'nota ok' : 'nota erro';
+      if (m.ok) $('t-texto').value = '';
+    } catch (err) { nota.textContent = String(err.message || err); nota.className = 'nota erro'; }
+    mandando = false; lerPainel(true); desenharTelaAgentes();
+  });
+
+  // ---------- atalhos do computador ----------
+  let rodandoCmd = false;
+  function desenharAtalhos() {
+    const off = st.pc !== true;
+    document.querySelectorAll('#atalhos button').forEach((b) => { b.disabled = off || rodandoCmd; });
+    const pausado = st.painel && st.painel.pausaAte > Date.now();
+    const bp = $('cmd-pausa'); bp.dataset.cmd = pausado ? 'retomar' : 'pausar'; bp.classList.toggle('ligado', !!pausado);
+    bp.querySelector('span').textContent = pausado ? 'Avisos pausados até ' + hora(st.painel.pausaAte) : 'Pausar avisos 1h';
+    if (off && !rodandoCmd) { const n = $('cmd-nota'); n.hidden = false; n.className = 'cmd-nota'; n.textContent = st.pc === false ? 'Precisa do computador ligado com a ilha aberta.' : 'Conferindo o computador…'; }
+    else if (!rodandoCmd && /computador|Conferindo/.test($('cmd-nota').textContent)) $('cmd-nota').hidden = true;
+  }
+  $('atalhos').addEventListener('click', async (e) => {
+    const b = e.target.closest('button[data-cmd]'); if (!b || b.disabled || !canal()) return;
+    const c = b.dataset.cmd;
+    if (c === 'reiniciar' && !confirm('Reiniciar a ilha no computador? Ela fecha e abre de novo em uns 20 segundos.')) return;
+    const n = $('cmd-nota'); n.hidden = false; n.className = 'cmd-nota';
+    n.textContent = c === 'ler_listas' ? 'Pedindo ao computador para ler as listas…' : 'Mandando ao computador…';
+    rodandoCmd = true; desenharAtalhos();
+    try {
+      const m = await canal().comando(c);
+      n.textContent = String(m.texto || (m.ok ? 'Feito.' : 'Não deu.')); n.className = 'cmd-nota ' + (m.ok ? 'ok' : 'erro');
+      if (st.painel && (c === 'pausar' || c === 'retomar') && m.ok) st.painel.pausaAte = Number(m.pausaAte) || 0;
+      if (c === 'ler_listas' && m.ok) setTimeout(desenharListas, 8000);
+    } catch (err) { n.textContent = String(err.message || err); n.className = 'cmd-nota erro'; }
+    rodandoCmd = false; desenharAtalhos();
+  });
 
   // ---------- inscrever e parear ----------
   let reg = null;
@@ -357,5 +519,6 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('abas').hidden) { desenharTopo(); desenhar(); } });
 
   desenharAgentes();
+  desenharAtalhos();
   iniciar();
 })();
