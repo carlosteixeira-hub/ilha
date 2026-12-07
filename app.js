@@ -146,13 +146,35 @@
     desenharListas();
   }
 
-  // ---------- listas ao vivo: arquivo secreto criptografado (só este celular tem a chave) ----------
-  async function configListas() {
+  // ---------- listas ao vivo ----------
+  // Duas fontes, vale a leitura mais nova:
+  // - o arquivo secreto criptografado que a ilha do PC publica (só este celular tem a chave);
+  // - a caixa da nuvem, que lê as listas direto da API do O2 a cada minuto (funciona com o PC desligado).
+  async function lerConfig(k) {
     const db = await banco();
-    return new Promise((ok) => { const r = db.transaction('config').objectStore('config').get('listas'); r.onsuccess = () => ok(r.result || null); r.onerror = () => ok(null); });
+    return new Promise((ok) => { const r = db.transaction('config').objectStore('config').get(k); r.onsuccess = () => ok(r.result || null); r.onerror = () => ok(null); });
+  }
+  const configListas = () => lerConfig('listas');
+  const NUVEM_OK = /^https:\/\/[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev$/;
+  async function lerListasNuvem() {
+    const S = await lerConfig('sexta');
+    if (!S || !/^[A-Za-z0-9_-]{43}$/.test(S.a || '') || !NUVEM_OK.test(S.w || '')) return null;
+    const r = await fetch(S.w + '/c/listas', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Ilha-Aparelho': S.a }, body: '{}', credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store' });
+    if (!r.ok) return null; // nuvem antiga (sem /c/listas) ou fora do ar: fica com o arquivo do PC
+    const j = await r.json().catch(() => null);
+    const f = j && j.foto;
+    if (!f || !Array.isArray(f.listas) || !Number(f.ts)) return null;
+    return { v: 1, ts: Number(f.ts), fonte: f.fonte === 'nuvem' ? 'nuvem' : 'pc', listas: f.listas.slice(0, 30).map((l) => ({ n: String(l.n || '').slice(0, 40), p: Number(l.pct) || 0, pend: Number(l.pend) || 0, at: Number(l.at) || 0, tot: Number(l.tot) || 0 })) };
+  }
+  async function lerListas() {
+    const [g, n] = await Promise.allSettled([lerListasPC(), lerListasNuvem()]);
+    const a = g.status === 'fulfilled' ? g.value : null, b = n.status === 'fulfilled' ? n.value : null;
+    if (!a && !b) { if (g.status === 'rejected') throw g.reason; return null; }
+    if (!a || (b && b.ts > a.ts)) return b;
+    return a;
   }
   let chaveCripto = null, chaveDe = null;
-  async function lerListas() {
+  async function lerListasPC() {
     const cfg = await configListas();
     if (!cfg || !/^[0-9a-f]{20,40}$/.test(cfg.gist)) return null;
     if (!chaveCripto || chaveDe !== cfg.chave) { chaveCripto = await crypto.subtle.importKey('raw', deB64u(cfg.chave), { name: 'AES-GCM' }, false, ['decrypt']); chaveDe = cfg.chave; }
@@ -205,7 +227,7 @@
     }
     const velho = Date.now() - d.ts > 10 * 60000;
     $('l-nota').hidden = !velho;
-    if (velho) $('l-nota').textContent = 'Última leitura às ' + hora(d.ts) + '. O computador pode estar desligado.';
+    if (velho) $('l-nota').textContent = 'Última leitura às ' + hora(d.ts) + (d.fonte === 'nuvem' ? '. A nuvem não está conseguindo ler o O2 agora.' : '. O computador pode estar desligado.');
   }
   setInterval(() => { if (!document.hidden && !$('abas').hidden) desenharListas(); }, 90000);
 
