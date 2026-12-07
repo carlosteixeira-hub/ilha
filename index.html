@@ -10,25 +10,31 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Ilha">
-<meta name="theme-color" content="#0b0b0c">
+<meta name="theme-color" content="#09090a">
 <title>Ilha</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icone-180.png">
 <link rel="icon" href="icone-192.png">
-<link rel="stylesheet" href="estilo.css?v=6">
-<script src="config.js?v=6"></script>
-<script src="app.js?v=6" defer></script>
-<script src="sexta.js?v=6" defer></script>
+<link rel="stylesheet" href="estilo.css?v=7">
+<script src="config.js?v=7"></script>
+<script src="app.js?v=7" defer></script>
+<script src="sexta.js?v=7" defer></script>
 </head>
 <body>
 <header class="topo">
-    <div class="tit">
-    <h1>Ilha</h1>
-    <p class="sub"><span class="ponto" id="ponto"></span><span id="estado">Carregando…</span></p>
+  <!-- a ilha: muda conforme o que está acontecendo -->
+  <div class="ilha" id="ilha" aria-live="polite">
+    <span class="ilha-av" id="ilha-av"><span class="orbe" id="ilha-orbe"></span><span class="letra" id="ilha-letra" hidden></span></span>
+    <div class="ilha-txt"><b id="ilha-titulo">Ilha</b><small><i id="ponto"></i><span id="estado">Carregando…</span></small></div>
+    <div class="ilha-dir" id="ilha-dir">
+      <div class="anel" id="ilha-anel" hidden><svg viewBox="0 0 42 42" aria-hidden="true"><circle cx="21" cy="21" r="18" class="anel-fundo"/><circle cx="21" cy="21" r="18" class="anel-cor" id="anel-cor"/></svg><span id="anel-pct"></span></div>
+      <button class="ilha-btn" id="ilha-btn" hidden>Responder</button>
+      <span class="ilha-nota" id="ilha-nota" hidden>só consulta</span>
+    </div>
   </div>
-  <nav class="abas" id="abas" hidden>
-    <button id="aba-avisos" class="aba ativa" aria-pressed="true">Avisos</button>
-    <button id="aba-sexta" class="aba" aria-pressed="false">Sexta<span class="bolinha" id="sexta-bolinha" hidden></span></button>
+  <nav class="seg" id="abas" hidden>
+    <button id="aba-avisos" class="ativa" aria-pressed="true">Avisos</button>
+    <button id="aba-sexta" aria-pressed="false">Sexta<span class="n" id="sexta-n" hidden></span></button>
   </nav>
 </header>
 
@@ -66,19 +72,19 @@
     <p class="erro" id="erro" hidden></p>
   </section>
 
-  <!-- 3. pareado: o que precisa de você + avisos do dia -->
+  <!-- 3. avisos -->
   <section id="tela-avisos" hidden>
-    <div class="destaque" id="listas-bloco" hidden>
-      <div class="d-cab"><span>Listas rodando</span><time id="l-hora"></time></div>
+    <div class="listas" id="listas-bloco" hidden>
+      <div class="l-top" id="l-top">
+        <b id="l-rotulo">Mais perto do fim</b>
+        <strong id="l-nome"></strong>
+        <small id="l-info"></small>
+        <span class="big" id="l-pct"></span>
+      </div>
       <div id="l-linhas"></div>
       <p class="l-nota" id="l-nota" hidden></p>
     </div>
-    <div class="destaque" id="destaque" hidden>
-      <div class="d-cab"><span>Precisa de você</span><time id="d-hora"></time></div>
-      <div class="d-corpo"><span class="ic ic-pedido" aria-hidden="true"></span><div><strong id="d-titulo"></strong><p id="d-texto"></p></div></div>
-      <div class="d-lista" id="d-lista" hidden><span>Última lista avisada</span><b id="d-lista-txt"></b></div>
-    </div>
-    <div class="cab-lista"><h2 class="sec" id="sec-titulo">Hoje</h2><button id="btn-limpar" class="link">Limpar</button></div>
+    <div class="sec" id="sec-cab"><span id="sec-titulo">Hoje</span><button id="btn-limpar">Limpar</button></div>
     <div id="grupos"></div>
     <p class="vazio" id="vazio">Nenhum aviso ainda. Quando a ilha precisar de você, aparece aqui e na tela de bloqueio.</p>
     <button id="btn-repar" class="link fraco">Parear de novo</button>
@@ -86,17 +92,23 @@
 
   <!-- 4. conversa com a Sexta -->
   <section id="tela-sexta" hidden>
-    <p class="s-modo" id="s-modo">Conferindo o computador…</p>
     <div id="s-msgs" aria-live="polite"></div>
-    <p class="vazio" id="s-vazio">Pergunte o que quiser. Com o computador ligado, a Sexta faz tudo que faz por lá e pede o seu "Sim" aqui antes de qualquer ação. Com ele desligado, ela só consulta a última leitura das listas.</p>
+    <p class="vazio" id="s-vazio">Pergunte o que quiser. Com o computador ligado, a Sexta faz tudo que faz por lá e pede o seu Sim aqui antes de qualquer ação. Com ele desligado, ela só consulta a última leitura das listas.</p>
     <p class="vazio" id="s-sem" hidden>A Sexta ainda não foi ligada neste celular. Deixe o computador ligado com a ilha aberta: em alguns segundos chega um aviso "Sexta ligada no celular".</p>
-    <form class="s-caixa" id="s-form" autocomplete="off">
-      <textarea id="s-texto" rows="1" maxlength="1500" placeholder="Fale com a Sexta" enterkeyhint="send"></textarea>
-      <button id="s-enviar" class="s-enviar" aria-label="Enviar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
-    </form>
+    <div class="rod" id="s-rod">
+      <div class="sug" id="s-sug">
+        <button type="button" data-p="Quais listas estão rodando agora?">Listas</button>
+        <button type="button" data-p="Quais são as minhas tarefas de hoje?" data-pc="1">Tarefas de hoje</button>
+        <button type="button" data-p="O que tenho na agenda hoje?" data-pc="1">Agenda</button>
+      </div>
+      <form class="cx" id="s-form" autocomplete="off">
+        <textarea id="s-texto" rows="1" maxlength="1500" placeholder="Pergunte ou peça algo" enterkeyhint="send"></textarea>
+        <button id="s-enviar" class="env" aria-label="Enviar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+      </form>
+    </div>
   </section>
 
-  <p class="guarda">A ilha nunca pede senha nem cartão. O único código que você digita aqui é o de parear, que aparece na tela do seu computador.</p>
+  <p class="guarda" id="guarda">A ilha nunca pede senha nem cartão. O único código que você digita aqui é o de parear, que aparece na tela do seu computador.</p>
 </main>
 </body>
 </html>

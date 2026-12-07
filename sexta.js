@@ -9,6 +9,7 @@
   const b64u = (u8) => btoa(String.fromCharCode(...u8)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const novoId = () => b64u(crypto.getRandomValues(new Uint8Array(12)));
   const NUVEM_OK = /^https:\/\/[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev$/;
+  const ilha = () => window.IlhaApp || { pc() {}, pendente() {}, pensando() {}, listas: () => null };
 
   function banco() {
     return new Promise((ok, falha) => {
@@ -56,38 +57,81 @@
   async function carregar() { conversa = (await ler('conversa')) || []; }
   async function salvar() { conversa = conversa.slice(-80); await gravar('conversa', conversa); }
   const hora = (ts) => new Date(ts).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  const num = (n) => Number(n || 0).toLocaleString('pt-BR');
+  const pendentes = () => conversa.filter((m) => (m.tipo === 'confirmar' || m.tipo === 'pedido') && !m.feito && Date.now() - m.ts < 30 * 60000);
+  function atualizarIlha() {
+    const p = pendentes();
+    const n = $('sexta-n'); n.hidden = !p.length; n.textContent = String(p.length);
+    const u = p[p.length - 1];
+    ilha().pendente(u ? { agente: u.tipo === 'confirmar' ? 'Sexta' : u.agente, titulo: u.titulo } : null);
+    ilha().pensando(conversa.some((m) => m.pensando && Date.now() - m.ts < 5 * 60000));
+  }
+  // foto das listas no momento da resposta (só nomes e contagens, do arquivo criptografado que o app já lê)
+  function fotoListas() {
+    const d = ilha().listas();
+    if (!d) return null;
+    const rod = d.listas.filter((l) => l.pend > 0).sort((a, b) => a.p - b.p).slice(0, 5);
+    return rod.length ? { ts: d.ts, l: rod.map((l) => ({ n: String(l.n).slice(0, 40), pend: Number(l.pend) || 0, p: Number(l.p) || 0 })) } : null;
+  }
+  const falaDeListas = (m) => (m.acoes || []).includes('listas_o2') || (m.nuvem && /lista/i.test(m.pergunta_txt || ''));
 
+  function el(tag, cls, texto) { const e = document.createElement(tag); if (cls) e.className = cls; if (texto != null) e.textContent = texto; return e; }
+  function orbe(cls) { return el('span', 'orbe ' + cls); }
   function desenhar() {
     const box = $('s-msgs'); box.textContent = '';
+    let anterior = 0;
     for (const m of conversa) {
+      if (m.ts - anterior > 30 * 60000) box.append(el('span', 'hora', (new Date(m.ts).toDateString() === new Date().toDateString() ? 'Hoje ' : new Date(m.ts).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' ') + hora(m.ts)));
+      anterior = m.ts;
+      if (m.tipo === 'sistema') { box.append(el('span', 'aviso-off', m.texto)); continue; }
       if (m.tipo === 'confirmar' || m.tipo === 'pedido') {
-        const c = document.createElement('div'); c.className = 'pede' + (m.feito ? ' feito' : '');
-        const cab = document.createElement('div'); cab.className = 'd-cab';
-        const s1 = document.createElement('span'); s1.textContent = m.tipo === 'confirmar' ? 'Sexta pede autorização' : (m.agente || 'Agente') + ' está esperando';
-        const s2 = document.createElement('time'); s2.textContent = hora(m.ts);
-        cab.append(s1, s2);
-        const t = document.createElement('strong'); t.textContent = m.titulo || m.texto;
-        c.append(cab, t);
-        if (m.tipo === 'pedido' && m.texto) { const p = document.createElement('p'); p.textContent = m.texto; c.append(p); }
-        if (m.feito) { const p = document.createElement('p'); p.textContent = 'Você respondeu: ' + m.feito; c.append(p); }
-        const bt = document.createElement('div'); bt.className = 'botoes';
-        const opcoes = m.tipo === 'confirmar' ? ['Sim, pode', 'Não'] : m.opcoes || [];
-        opcoes.forEach((o, i) => {
-          const b = document.createElement('button'); b.type = 'button'; b.textContent = o; if (i === 0) b.className = 'sim';
-          b.addEventListener('click', () => responderCartao(m, o));
-          bt.append(b);
-        });
-        c.append(bt); box.append(c); continue;
+        const c = el('div', 'pede');
+        const cab = el('div', 'p-cab');
+        cab.append(m.tipo === 'confirmar' ? orbe('m') : el('span', 'letra', String(m.agente || '?').trim().charAt(0).toUpperCase()));
+        const t = el('div'); t.append(el('b', null, m.tipo === 'confirmar' ? 'Sexta quer fazer no seu PC' : (m.agente || 'Agente') + ' está esperando você'), el('strong', null, (m.titulo || m.texto || '').replace(/^Posso\s+/i, '').replace(/^./, (x) => x.toUpperCase())));
+        cab.append(t, el('time', null, hora(m.ts)));
+        c.append(cab);
+        if (m.tipo === 'pedido' && m.texto && m.texto !== m.titulo) c.append(el('p', 'p-det', m.texto));
+        if (m.feito) {
+          const f = el('div', 'feito'); const sim = m.feito === 'Sim, pode' || (m.tipo === 'pedido' && (m.opcoes || [])[0] === m.feito);
+          f.append(el('i', sim ? '' : 'nao'), el('span', null, m.tipo === 'confirmar' ? (sim ? 'Você autorizou' : 'Você não autorizou') : 'Você respondeu: ' + m.feito));
+          c.append(f);
+        } else if (Date.now() - m.ts > 30 * 60000) {
+          c.append(el('div', 'feito', 'Este pedido expirou'));
+        } else {
+          const bt = el('div', 'p-bt');
+          const opcoes = m.tipo === 'confirmar' ? [['Sim, pode', m.botao || 'Pode fazer'], ['Não', 'Agora não']] : (m.opcoes || []).map((o) => [o, o]);
+          opcoes.forEach(([valor, rotulo], i) => {
+            const b = el('button', i === 0 ? 'sim' : '', rotulo); b.type = 'button';
+            b.addEventListener('click', () => responderCartao(m, valor));
+            bt.append(b);
+          });
+          c.append(bt);
+        }
+        box.append(c); continue;
       }
-      const d = document.createElement('div');
-      d.className = 'm ' + (m.de === 'eu' ? 'eu' : 'ela') + (m.pensando ? ' pensando' : '');
-      d.textContent = m.pensando ? 'Pensando' : m.texto;
-      const s = document.createElement('small'); s.textContent = hora(m.ts) + (m.nuvem ? ' · pela nuvem (PC desligado)' : '');
-      if (!m.pensando) d.append(s);
-      box.append(d);
+      if (m.de === 'eu') { box.append(el('div', 'eu', m.texto)); continue; }
+      const d = el('div', 'ela');
+      d.append(orbe('p' + (m.nuvem ? ' nuvem' : '') + (m.pensando ? ' pensa' : '')));
+      if (m.pensando) { const p = el('div', 'pensa3'); p.append(el('b'), el('b'), el('b')); d.append(p); box.append(d); continue; }
+      const txt = el('div', 'txt', m.texto);
+      if (m.listas && m.listas.l && m.listas.l.length) {
+        const mini = el('div', 'mini');
+        for (const l of m.listas.l) {
+          const feito = Math.max(0, Math.min(100, Math.round(100 - l.p)));
+          const row = el('div'); row.append(el('b', null, l.n), el('span', null, num(l.pend) + ' faltam'));
+          const br = el('span', 'barra'); const i = el('i', l.pend <= 300 ? 'quase' : ''); i.style.width = feito + '%'; br.append(i); row.append(br);
+          mini.append(row);
+        }
+        mini.append(el('small', null, 'Leitura das ' + hora(m.listas.ts)));
+        txt.append(mini);
+      }
+      txt.append(el('small', null, hora(m.ts) + (m.nuvem ? ' · pela nuvem' : '')));
+      d.append(txt); box.append(d);
     }
     $('s-vazio').hidden = conversa.length > 0 || !cfg;
-    window.scrollTo(0, document.body.scrollHeight);
+    atualizarIlha();
+    requestAnimationFrame(() => window.scrollTo(0, document.body.scrollHeight));
   }
 
   async function responderCartao(m, opcao) {
@@ -97,8 +141,9 @@
       if (m.tipo === 'confirmar') await nuvem('/c/enviar', { blob: await cifrar({ t: 'autorizar', id: m.id, sim: opcao === 'Sim, pode', d: 'c', n: novoId(), ts: Date.now() }) });
       else await nuvem('/c/enviar', { blob: await cifrar({ t: 'responder_pedido', id: m.id, resposta: opcao, d: 'c', n: novoId(), ts: Date.now() }) });
       esperarAte = Date.now() + 180000;
-    } catch (e) { m.feito = null; await salvar(); desenhar(); modo('Não consegui mandar a resposta: ' + e.message, true); }
+    } catch (e) { m.feito = null; await salvar(); desenhar(); sistema('Não consegui mandar a resposta: ' + String(e.message || e).slice(0, 60)); }
   }
+  async function sistema(texto) { conversa.push({ tipo: 'sistema', texto, ts: Date.now() }); await salvar(); desenhar(); }
 
   // ---------- receber ----------
   const vistos = new Set();
@@ -115,33 +160,40 @@
         const chaveVisto = m.t + ':' + m.id; if (vistos.has(chaveVisto)) continue; vistos.add(chaveVisto);
         if (m.t === 'pensando') { const p = conversa.find((c) => c.pergunta === m.id); if (p) { p.pensando = true; mudou = true; } }
         else if (m.t === 'resposta') {
-          const p = conversa.find((c) => c.pergunta === m.id);
-          if (p) { p.pensando = false; p.texto = String(m.texto || ''); p.ts = Date.now(); } else conversa.push({ de: 'ela', texto: String(m.texto || ''), ts: Date.now() });
+          const acoes = Array.isArray(m.acoes) ? m.acoes.map(String).slice(0, 10) : [];
+          let p = conversa.find((c) => c.pergunta === m.id);
+          if (!p) { p = { de: 'ela' }; conversa.push(p); }
+          Object.assign(p, { pensando: false, texto: String(m.texto || ''), ts: Date.now(), acoes });
+          if (falaDeListas(p)) p.listas = fotoListas();
           mudou = true; esperarAte = Date.now() + 20000;
-        } else if (m.t === 'confirmar') { conversa.push({ tipo: 'confirmar', id: m.id, titulo: String(m.texto || '').slice(0, 400), ts: Date.now() }); mudou = true; esperarAte = Date.now() + 180000; avisarAba(); }
-        else if (m.t === 'pedido' && /^[A-Za-z0-9_-]{8,64}$/.test(String(m.id))) {
+        } else if (m.t === 'confirmar') {
+          const texto = String(m.texto || '').slice(0, 400);
+          const botao = /^Posso abrir/i.test(texto) ? 'Pode abrir' : /^Posso ler/i.test(texto) ? 'Pode ler' : 'Pode fazer';
+          conversa.push({ tipo: 'confirmar', id: m.id, titulo: texto.replace(/\?$/, ''), botao, ts: Date.now() }); mudou = true; esperarAte = Date.now() + 180000; avisarAba();
+        } else if (m.t === 'pedido' && /^[A-Za-z0-9_-]{8,64}$/.test(String(m.id))) {
           conversa.push({ tipo: 'pedido', id: m.id, agente: String(m.agente || '').slice(0, 40), titulo: String(m.titulo || '').slice(0, 160), texto: String(m.texto || '').slice(0, 1500), opcoes: (Array.isArray(m.opcoes) ? m.opcoes : []).slice(0, 4).map((o) => String(o).slice(0, 40)), ts: Date.now() });
           mudou = true; esperarAte = Date.now() + 180000; avisarAba();
         }
       }
       if (mudou) { await salvar(); desenhar(); }
-    } catch (e) { modo('Sem conexão com a nuvem agora.', true); } finally { puxando = false; }
+    } catch (e) { mostrarModo(null); } finally { puxando = false; }
   }
-  function avisarAba() { if ($('tela-sexta').hidden) $('sexta-bolinha').hidden = false; }
+  function avisarAba() { /* o número na aba e a ilha já mostram (atualizarIlha) */ }
 
   // ---------- enviar ----------
-  let pcVivo = null;
-  function modo(t, alerta) { const e = $('s-modo'); e.textContent = t; e.className = 's-modo' + (alerta ? ' nuvem' : ''); }
+  let pcVivo = null, avisouOff = false;
   function mostrarModo(pc) {
-    pcVivo = !!(pc && pc.vivo);
-    if (pcVivo) modo('Computador ligado · a Sexta faz tudo e pede o seu Sim antes de agir');
-    else modo('Computador desligado' + (pc && pc.visto ? ' desde ' + hora(pc.visto) : '') + ' · respondo pela nuvem, só consultando', true);
+    ilha().pc(pc);
+    pcVivo = pc ? !!pc.vivo : null;
+    document.querySelectorAll('#s-sug [data-pc]').forEach((b) => { b.hidden = pcVivo === false; });
+    $('s-texto').placeholder = pcVivo === false ? 'Pergunte algo' : 'Pergunte ou peça algo';
+    if (pcVivo) avisouOff = false;
   }
-  async function enviar(ev) {
+  async function enviar(ev, textoPronto) {
     if (ev) ev.preventDefault();
-    const campo = $('s-texto'); const texto = campo.value.trim();
+    const campo = $('s-texto'); const texto = (textoPronto || campo.value).trim();
     if (!texto || !cfg) return;
-    campo.value = ''; ajustar();
+    if (!textoPronto) { campo.value = ''; ajustar(); }
     $('s-enviar').disabled = true;
     const id = novoId();
     conversa.push({ de: 'eu', texto, ts: Date.now() });
@@ -153,13 +205,17 @@
         await nuvem('/c/enviar', { blob: await cifrar({ t: 'pergunta', id, texto, d: 'c', n: novoId(), ts: Date.now() }) });
         esperarAte = Date.now() + 200000;
       } else {
-        const p = { de: 'ela', pergunta: id, pensando: true, texto: '', ts: Date.now(), nuvem: true };
+        if (!avisouOff) { avisouOff = true; conversa.push({ tipo: 'sistema', texto: 'Com o PC desligado eu só consulto a última leitura das listas', ts: Date.now() }); }
+        const p = { de: 'ela', pergunta: id, pensando: true, texto: '', ts: Date.now(), nuvem: true, pergunta_txt: texto.slice(0, 200) };
         conversa.push(p); await salvar(); desenhar();
         const r = await nuvem('/c/nuvem', { texto });
-        p.pensando = false; p.texto = String(r.texto || ''); p.ts = Date.now();
+        Object.assign(p, { pensando: false, texto: String(r.texto || ''), ts: Date.now() });
+        if (falaDeListas(p)) p.listas = fotoListas();
       }
     } catch (e) {
-      const p = conversa.find((c) => c.pergunta === id); if (p) { p.pensando = false; p.texto = 'Não consegui mandar: ' + String(e.message || e).slice(0, 80); }
+      const p = conversa.find((c) => c.pergunta === id);
+      if (p) Object.assign(p, { pensando: false, texto: 'Não consegui mandar: ' + String(e.message || e).slice(0, 80) });
+      else conversa.push({ tipo: 'sistema', texto: 'Não consegui mandar: ' + String(e.message || e).slice(0, 80), ts: Date.now() });
     }
     await salvar(); desenhar();
     $('s-enviar').disabled = false;
@@ -168,37 +224,37 @@
 
   // ---------- abas ----------
   async function abrirSexta() {
-    $('tela-avisos').hidden = true; $('tela-sexta').hidden = false; $('sexta-bolinha').hidden = true;
+    $('tela-avisos').hidden = true; $('tela-sexta').hidden = false;
     $('aba-avisos').classList.remove('ativa'); $('aba-sexta').classList.add('ativa');
     $('aba-avisos').setAttribute('aria-pressed', 'false'); $('aba-sexta').setAttribute('aria-pressed', 'true');
+    document.dispatchEvent(new CustomEvent('ilha:aba', { detail: 'sexta' }));
     const ok = await preparar();
-    $('s-sem').hidden = ok; $('s-form').hidden = !ok;
+    $('s-sem').hidden = ok; $('s-rod').hidden = !ok;
     await carregar(); desenhar();
-    if (ok) { receber(); }
-  }
-  function abrirAvisos() {
-    $('tela-sexta').hidden = true; $('tela-avisos').hidden = false;
-    $('aba-sexta').classList.remove('ativa'); $('aba-avisos').classList.add('ativa');
-    $('aba-sexta').setAttribute('aria-pressed', 'false'); $('aba-avisos').setAttribute('aria-pressed', 'true');
+    if (ok) receber();
   }
   $('aba-sexta').addEventListener('click', abrirSexta);
-  $('aba-avisos').addEventListener('click', abrirAvisos);
+  document.addEventListener('ilha:abrir-sexta', abrirSexta);
   $('s-form').addEventListener('submit', enviar);
   $('s-texto').addEventListener('input', ajustar);
   $('s-texto').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) enviar(e); });
+  $('s-sug').addEventListener('click', (e) => { const b = e.target.closest('button[data-p]'); if (b && !$('s-enviar').disabled) enviar(null, b.dataset.p); });
 
-  // as abas aparecem junto com a tela de avisos (já pareado)
+  // abre direto na Sexta quando veio de um aviso dela
   let abrirNaSexta = location.hash === '#sexta';
-  new MutationObserver(() => {
-    if (!$('tela-avisos').hidden || !$('tela-sexta').hidden) $('abas').hidden = false;
-    if (abrirNaSexta && !$('tela-avisos').hidden) { abrirNaSexta = false; abrirSexta(); }
-  }).observe($('tela-avisos'), { attributes: true, attributeFilter: ['hidden'] });
+  new MutationObserver(() => { if (abrirNaSexta && !$('tela-avisos').hidden) { abrirNaSexta = false; abrirSexta(); } })
+    .observe($('tela-avisos'), { attributes: true, attributeFilter: ['hidden'] });
 
-  // busca resposta: rápido quando esperando algo, devagar com a conversa aberta, e para com o app fechado
+  // ao abrir o app: carrega a conversa (para a ilha mostrar pendências) e confere o PC
+  (async () => { if (await preparar()) { await carregar(); atualizarIlha(); receber(); } })();
+
+  // busca resposta: rápido quando esperando algo, a cada 2,5 s com a conversa aberta, a cada 20 s nos avisos, e para com o app fechado
+  let tique = 0;
   setInterval(async () => {
     if (document.hidden) return;
     if (!cfg && !(await preparar())) return;
-    if (Date.now() < esperarAte || !$('tela-sexta').hidden) receber();
+    tique++;
+    if (Date.now() < esperarAte || !$('tela-sexta').hidden || tique % 8 === 0) receber();
   }, 2500);
   if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', (e) => { if (e.data && e.data.abrir === 'sexta') abrirSexta(); if (e.data && e.data.novo) { preparar().then((ok) => { if (ok) receber(); }); } });
 })();
