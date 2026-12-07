@@ -1,4 +1,4 @@
-// App da Ilha: a ilha no topo, os avisos e as listas. A conversa com a Sexta fica em sexta.js.
+// App da Ilha (modelo 2 "painel"): início, listas, Sexta, avisos e ajustes, com a barra embaixo. A conversa fica em sexta.js.
 // Tudo que vem de fora (avisos, listas) é mostrado só como texto; nada vira HTML nem código.
 (function () {
   const $ = (id) => document.getElementById(id);
@@ -8,66 +8,98 @@
   const guardado = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } return v; };
   const hora = (ts) => new Date(ts).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
   const num = (n) => Number(n || 0).toLocaleString('pt-BR');
+  const el = (tag, cls, texto) => { const e = document.createElement(tag); if (cls) e.className = cls; if (texto != null) e.textContent = texto; return e; };
+  const feitoDe = (l) => Math.max(0, Math.min(100, Math.round(100 - l.p)));
 
-  // ---------- a ilha: um só lugar decide o que ela mostra ----------
-  // prioridade: alguém esperando você > Sexta/estado do PC > situação do app
-  const ilhaEstado = { app: { titulo: 'Ilha', texto: 'Carregando…', ponto: '' }, pc: null, listas: null, pendente: null, aba: 'avisos', pensando: false };
-  let ultimaChave = '';
-  function desenharIlha() {
-    const e = ilhaEstado;
-    const pareado = !$('abas').hidden;
-    let titulo, texto, ponto = '', letra = null, botao = false, nota = false, nuvem = false;
-    const rodando = e.listas ? e.listas.listas.filter((l) => l.pend > 0).sort((a, b) => a.p - b.p) : [];
-    if (pareado && e.pendente) {
-      titulo = (e.pendente.agente || 'Sexta') + ' espera você';
-      texto = String(e.pendente.titulo || 'Toque para responder').replace(/^Posso\s+/i, '').replace(/^./, (x) => x.toUpperCase());
-      letra = /^sexta/i.test(e.pendente.agente || 'Sexta') ? null : String(e.pendente.agente || '?').trim().charAt(0).toUpperCase();
-      botao = true;
-    } else if (pareado && e.pc === false) {
-      titulo = 'Sexta pela nuvem'; ponto = 'off'; nota = true; nuvem = true;
-      texto = 'PC desligado' + (e.pcVisto ? ' desde ' + hora(e.pcVisto) : '');
-    } else if (pareado) {
-      titulo = 'Sexta'; ponto = e.pc === true ? 'ok' : (e.app.ponto || '');
-      texto = e.pc === true ? 'PC ligado' + (rodando.length ? ' · ' + rodando.length + (rodando.length > 1 ? ' listas rodando' : ' lista rodando') : '') : e.app.texto;
-    } else { titulo = e.app.titulo; texto = e.app.texto; ponto = e.app.ponto; }
+  // ---------- estado da tela (um lugar só) ----------
+  const st = { app: { texto: 'Carregando…', ponto: '' }, pc: null, pcVisto: null, listas: null, pendentes: [], pensando: false, aba: 'inicio' };
 
-    $('ilha-titulo').textContent = titulo;
+  // ---------- topo: saudação + selo do PC ----------
+  function desenharTopo() {
+    const h = new Date().getHours();
+    const dentro = !$('abas').hidden;
+    const titulos = { inicio: h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite', listas: 'Listas', sexta: 'Sexta', avisos: 'Avisos', ajustes: 'Ajustes' };
+    $('saudacao').textContent = dentro ? titulos[st.aba] || 'Ilha' : 'Ilha';
+    const d = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+    $('data-hoje').textContent = d.charAt(0).toUpperCase() + d.slice(1);
+    let texto = st.app.texto, ponto = st.app.ponto;
+    if (dentro && st.pc === true) { texto = 'PC ligado'; ponto = 'ok'; }
+    else if (dentro && st.pc === false) { texto = 'PC desligado' + (st.pcVisto ? ' desde ' + hora(st.pcVisto) : ''); ponto = 'off'; }
     $('estado').textContent = texto;
-    $('ponto').className = ponto; $('ponto').hidden = !ponto;
-    $('ilha-orbe').hidden = !!letra; $('ilha-letra').hidden = !letra; if (letra) $('ilha-letra').textContent = letra;
-    $('ilha-orbe').className = 'orbe' + (nuvem ? ' nuvem' : '') + (e.pensando ? ' pensa' : '');
-    $('ilha-btn').hidden = !botao; $('ilha-nota').hidden = !nota || botao;
-    // anel: a lista mais perto do fim
-    const top = !botao && !nota && pareado ? rodando[0] : null;
-    $('ilha-anel').hidden = !top;
-    if (top) {
-      const feito = Math.max(0, Math.min(100, Math.round(100 - top.p)));
-      $('anel-pct').textContent = feito + '%';
-      $('anel-cor').style.strokeDashoffset = String(113.1 * (1 - feito / 100));
-      $('ilha-anel').classList.toggle('quase', top.pend <= 300);
-    }
-    // anima só quando o "assunto" da ilha muda
-    const chave = titulo + '|' + !!letra + '|' + botao + '|' + nota;
-    if (chave !== ultimaChave && ultimaChave) { const i = $('ilha'); i.classList.remove('troca'); void i.offsetWidth; i.classList.add('troca'); }
-    ultimaChave = chave;
+    $('ponto').className = ponto;
   }
-  // a conversa (sexta.js) conversa com a ilha por aqui
-  window.IlhaApp = {
-    pc: (pc) => { ilhaEstado.pc = pc ? !!pc.vivo : null; ilhaEstado.pcVisto = pc && pc.visto; desenharIlha(); },
-    pendente: (p) => { ilhaEstado.pendente = p || null; desenharIlha(); },
-    pensando: (v) => { ilhaEstado.pensando = !!v; desenharIlha(); },
-    listas: () => ilhaEstado.listas
-  };
-  $('ilha-btn').addEventListener('click', () => document.dispatchEvent(new CustomEvent('ilha:abrir-sexta')));
-
-  function mostrar(id) {
-    ['tela-instalar', 'tela-parear', 'tela-avisos', 'tela-sexta'].forEach((t) => { $(t).hidden = t !== id; });
-    const dentro = id === 'tela-avisos' || id === 'tela-sexta';
-    $('abas').hidden = !dentro; $('guarda').hidden = dentro;
-    desenharIlha();
-  }
-  function estado(txt, ok) { ilhaEstado.app = { titulo: 'Ilha', texto: txt, ponto: ok ? 'ok' : '' }; desenharIlha(); }
+  function estado(txt, ok) { st.app = { texto: txt, ponto: ok ? 'ok' : '' }; desenharTopo(); }
   function erro(txt) { const e = $('erro'); e.textContent = txt || ''; e.hidden = !txt; }
+
+  // ---------- navegação ----------
+  const TELAS = { inicio: 'tela-inicio', listas: 'tela-listas', sexta: 'tela-sexta', avisos: 'tela-avisos', ajustes: 'tela-ajustes' };
+  const TODAS = ['tela-instalar', 'tela-parear', ...Object.values(TELAS)];
+  function mostrar(id) {
+    TODAS.forEach((t) => { $(t).hidden = t !== id; });
+    const dentro = Object.values(TELAS).includes(id);
+    $('abas').hidden = !dentro; $('guarda').hidden = dentro;
+    document.body.classList.toggle('dentro', dentro);
+    desenharTopo();
+  }
+  function ir(aba) {
+    if (!TELAS[aba]) return;
+    st.aba = aba;
+    mostrar(TELAS[aba]);
+    document.querySelectorAll('#abas button').forEach((b) => {
+      const ativa = (b.dataset.aba || (b.id === 'aba-sexta' ? 'sexta' : '')) === aba;
+      b.classList.toggle('ativa', ativa);
+      if (ativa) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    });
+    window.scrollTo(0, 0);
+    if (aba === 'avisos' || aba === 'inicio') desenhar();
+    if (aba === 'listas') desenharListas();
+  }
+  document.querySelectorAll('#abas button[data-aba]').forEach((b) => b.addEventListener('click', () => ir(b.dataset.aba)));
+  document.querySelectorAll('[data-ir]').forEach((b) => b.addEventListener('click', () => ir(b.dataset.ir)));
+  // a Sexta (sexta.js) abre a própria tela por aqui
+  document.addEventListener('ilha:ir', (e) => ir(e.detail));
+  const abrirSexta = () => document.dispatchEvent(new CustomEvent('ilha:abrir-sexta'));
+  $('pend-btn').addEventListener('click', abrirSexta);
+
+  // a conversa (sexta.js) conversa com o app por aqui
+  window.IlhaApp = {
+    pc: (pc) => { st.pc = pc ? !!pc.vivo : null; st.pcVisto = pc && pc.visto; desenharTopo(); desenharAgentes(); },
+    pendente: () => {},
+    pendentes: (lista) => { st.pendentes = Array.isArray(lista) ? lista : []; desenharAgentes(); },
+    pensando: (v) => { st.pensando = !!v; $('orbe-nav').classList.toggle('pensa', st.pensando); },
+    listas: () => st.listas
+  };
+
+  // ---------- agentes: a Sexta e quem está esperando você ----------
+  function desenharAgentes() {
+    const box = $('agentes'); box.textContent = '';
+    const sexta = el('div', 'ag');
+    const av = el('span', 'ag-av sexta' + (st.pc === false ? ' off' : ''));
+    sexta.append(av, el('b', null, 'Sexta'), el('small', null, st.pc === true ? 'pronta' : st.pc === false ? 'pela nuvem' : '…'));
+    box.append(sexta);
+    // um avatar por agente esperando (até 3)
+    const porAgente = new Map();
+    for (const p of st.pendentes) { const k = String(p.agente || 'Sexta'); porAgente.set(k, (porAgente.get(k) || 0) + 1); }
+    let n = 0;
+    for (const [nome, qtd] of porAgente) {
+      if (n++ >= 3) break;
+      const b = el('button', 'ag'); b.type = 'button';
+      const a = el('span', 'ag-av espera', /^sexta/i.test(nome) ? '' : nome.trim().charAt(0).toUpperCase());
+      if (/^sexta/i.test(nome)) a.className = 'ag-av sexta espera';
+      a.append(el('span', 'n', String(qtd)));
+      const s = el('small', 'espera', 'espera você');
+      b.append(a, el('b', null, nome), s);
+      b.addEventListener('click', abrirSexta);
+      box.append(b);
+    }
+    if (!porAgente.size) box.append(el('p', 'ag-nota', 'Nenhum agente esperando você agora.'));
+    const u = st.pendentes[st.pendentes.length - 1];
+    $('pendente').hidden = !u;
+    if (u) {
+      $('pend-quem').textContent = (u.agente || 'Sexta') + (u.agente && !/^sexta/i.test(u.agente) ? ' pergunta' : ' quer a sua autorização');
+      $('pend-titulo').textContent = String(u.titulo || 'Toque para responder');
+    }
+  }
 
   // ---------- avisos guardados pelo service worker ----------
   function banco() {
@@ -121,29 +153,36 @@
   }
   async function desenhar() {
     const lista = await avisos();
+    // tela de avisos: agrupados por dia
     const g = $('grupos'); g.textContent = '';
     let atual = null, ul = null;
     for (const a of lista) {
       const d = dia(a.ts);
       if (d !== atual) {
         atual = d;
-        if (g.childNodes.length) { const h = document.createElement('div'); h.className = 'sec'; const s = document.createElement('span'); s.textContent = d; h.append(s); g.append(h); } else $('sec-titulo').textContent = d;
-        ul = document.createElement('ul'); ul.className = 'lista'; g.append(ul);
+        if (g.childNodes.length) { const h = el('div', 'sec'); h.append(el('span', null, d)); g.append(h); } else $('sec-titulo').textContent = d;
+        ul = el('ul', 'lista caixa'); g.append(ul);
       }
-      const li = document.createElement('li'); li.className = 'aviso';
-      const txt = document.createElement('div');
-      const t = document.createElement('strong'); t.textContent = a.titulo;
-      const p = document.createElement('p'); p.textContent = a.texto;
-      txt.append(t); if (a.texto) txt.append(p);
-      const tm = document.createElement('time'); tm.textContent = hora(a.ts);
-      li.append(icone(a.tipo), txt, tm); ul.append(li);
+      ul.append(linhaAviso(a));
     }
     $('vazio').hidden = lista.length > 0;
     $('sec-cab').hidden = lista.length === 0;
+    // início: os 3 últimos
+    const u = $('ultimos'); u.textContent = '';
+    lista.slice(0, 3).forEach((a) => u.append(linhaAviso(a)));
+    u.hidden = !lista.length; $('ultimos-vazio').hidden = lista.length > 0;
     const pareado = lista.some((a) => a.tipo === 'pareado') || guardado('pareado') === '1';
     if (lista.some((a) => a.tipo === 'pareado')) guardado('pareado', '1');
-    estado(pareado ? 'Ligada ao PC' + (lista.length ? ' · último aviso ' + haQuanto(lista[0].ts) : '') : 'Esperando a ilha confirmar o pareamento…', pareado);
+    estado(pareado ? 'Ligada ao PC' : 'Esperando a ilha confirmar…', pareado);
     desenharListas();
+  }
+  function linhaAviso(a) {
+    const li = el('li', 'aviso');
+    const txt = el('div');
+    txt.append(el('strong', null, a.titulo));
+    if (a.texto) txt.append(el('p', null, a.texto));
+    li.append(icone(a.tipo), txt, el('time', null, hora(a.ts)));
+    return li;
   }
 
   // ---------- listas ao vivo ----------
@@ -190,56 +229,65 @@
     return d && d.v === 1 && Array.isArray(d.listas) ? d : null;
   }
   function barra(feito, quase) {
-    const b = document.createElement('span'); b.className = 'barra';
-    const i = document.createElement('i'); i.style.width = feito + '%'; if (quase) i.className = 'quase'; b.append(i); return b;
+    const b = el('span', 'barra');
+    const i = el('i'); i.style.width = feito + '%'; if (quase) i.className = 'quase'; b.append(i); return b;
+  }
+  const NS2 = 'http://www.w3.org/2000/svg';
+  function anel(feito) {
+    const a = el('span', 'anel');
+    const svg = document.createElementNS(NS2, 'svg'); svg.setAttribute('viewBox', '0 0 64 64'); svg.setAttribute('aria-hidden', 'true');
+    const c1 = document.createElementNS(NS2, 'circle'); c1.setAttribute('cx', '32'); c1.setAttribute('cy', '32'); c1.setAttribute('r', '27'); c1.setAttribute('class', 'a-fundo');
+    const c2 = document.createElementNS(NS2, 'circle'); c2.setAttribute('cx', '32'); c2.setAttribute('cy', '32'); c2.setAttribute('r', '27'); c2.setAttribute('class', 'a-cor');
+    c2.style.strokeDashoffset = String(169.6 * (1 - feito / 100));
+    svg.append(c1, c2); a.append(svg, el('span', null, feito + '%'));
+    return a;
   }
   async function desenharListas() {
     let d = null, falha = null;
     try { d = await lerListas(); } catch (e) { falha = e; }
-    const bloco = $('listas-bloco');
-    if (!d && falha) { // tem chave mas não conseguiu ler: mostra o motivo em vez de sumir
-      bloco.hidden = false; $('l-top').hidden = true; $('l-linhas').textContent = '';
-      $('l-nota').hidden = false; $('l-nota').textContent = 'Não consegui ler as listas agora (' + String(falha.message || falha).slice(0, 60) + '). Tento de novo em 1 minuto e meio.';
-      return;
+    const car = $('carrossel'); const todas = $('todas-listas'); const nota = $('l-nota');
+    if (!d) {
+      if (!falha && !st.listas) { car.textContent = ''; car.append(el('div', 'cl vazia', 'As listas aparecem aqui quando a ilha (ou a nuvem) ler o O2.')); $('listas-vazio').hidden = false; todas.hidden = true; }
+      if (falha) { nota.hidden = false; nota.textContent = 'Não consegui ler as listas agora (' + String(falha.message || falha).slice(0, 60) + '). Tento de novo em 1 minuto e meio.'; }
+      if (!st.listas) return;
+      d = st.listas;
     }
-    if (!d) { bloco.hidden = true; return; }
-    ilhaEstado.listas = d; desenharIlha();
-    bloco.hidden = false; $('l-top').hidden = false;
+    st.listas = d;
     const rodando = d.listas.filter((l) => l.pend > 0).sort((a, b) => a.p - b.p);
-    const lin = $('l-linhas'); lin.textContent = '';
-    if (!rodando.length) {
-      $('l-rotulo').textContent = 'Listas · leitura das ' + hora(d.ts); $('l-nome').textContent = 'Nenhuma rodando agora';
-      $('l-info').textContent = ''; $('l-pct').textContent = ''; $('l-top').classList.remove('com-linhas');
-    } else {
-      const t = rodando[0]; const feito = Math.max(0, Math.min(100, Math.round(100 - t.p)));
-      $('l-rotulo').textContent = 'Mais perto do fim · ' + hora(d.ts);
-      $('l-nome').textContent = t.n;
-      $('l-info').textContent = num(t.pend) + ' números faltam · ' + num(t.at) + ' atendidos';
-      $('l-pct').textContent = feito + '%'; $('l-pct').className = 'big' + (t.pend <= 300 ? ' quase' : '');
-      $('l-top').classList.toggle('com-linhas', rodando.length > 1);
-      for (const l of rodando.slice(1, 6)) {
-        const f = Math.max(0, Math.min(100, Math.round(100 - l.p)));
-        const row = document.createElement('div'); row.className = 'lr';
-        const nome = document.createElement('b'); nome.textContent = l.n;
-        const pct = document.createElement('span'); pct.textContent = f + '%';
-        row.append(nome, barra(f, l.pend <= 300), pct); lin.append(row);
-      }
+    const paradas = d.listas.filter((l) => !(l.pend > 0));
+    // resumo do topo
+    $('r-rodando').textContent = String(rodando.length);
+    $('r-faltam').textContent = num(rodando.reduce((s, l) => s + (l.pend || 0), 0));
+    $('r-atend').textContent = num(rodando.reduce((s, l) => s + (l.at || 0), 0));
+    // carrossel: as que estão rodando, a mais perto do fim primeiro
+    car.textContent = '';
+    if (!rodando.length) car.append(el('div', 'cl vazia', 'Nenhuma lista rodando agora · leitura das ' + hora(d.ts)));
+    for (const l of rodando.slice(0, 8)) {
+      const f = feitoDe(l); const quase = l.pend <= 300;
+      const c = el('button', 'cl'); c.type = 'button';
+      const top = el('div', 'cl-top'); top.append(anel(f), el('span', 'selo' + (quase ? ' quase' : ''), quase ? 'Quase no fim' : 'Rodando'));
+      const t = el('div'); t.append(el('strong', null, l.n), el('small', null, num(l.pend) + ' faltam · ' + num(l.at) + ' atendidos'));
+      c.append(top, t);
+      c.addEventListener('click', () => ir('listas'));
+      car.append(c);
+    }
+    // tela de listas: todas
+    todas.textContent = ''; todas.hidden = false; $('listas-vazio').hidden = d.listas.length > 0;
+    for (const l of [...rodando, ...paradas].slice(0, 30)) {
+      const f = feitoDe(l); const rodandoEsta = l.pend > 0; const quase = rodandoEsta && l.pend <= 300;
+      const row = el('div', 'lt' + (rodandoEsta ? '' : ' terminou'));
+      const cab = el('div', 'lt-cab'); cab.append(el('strong', null, l.n), rodandoEsta ? el('span', null, f + '%') : el('span', 'selo fim', 'Terminou'));
+      row.append(cab);
+      if (rodandoEsta) row.append(barra(f, quase));
+      row.append(el('small', null, rodandoEsta ? num(l.pend) + ' faltam de ' + num(l.tot) + ' · ' + num(l.at) + ' atendidos' : num(l.tot) + ' números · ' + num(l.at) + ' atendidos'));
+      todas.append(row);
     }
     const velho = Date.now() - d.ts > 10 * 60000;
-    $('l-nota').hidden = !velho;
-    if (velho) $('l-nota').textContent = 'Última leitura às ' + hora(d.ts) + (d.fonte === 'nuvem' ? '. A nuvem não está conseguindo ler o O2 agora.' : '. O computador pode estar desligado.');
+    nota.hidden = !velho && !falha;
+    if (velho) nota.textContent = 'Última leitura às ' + hora(d.ts) + (d.fonte === 'nuvem' ? '. A nuvem não está conseguindo ler o O2 agora.' : '. O computador pode estar desligado.');
+    else if (!falha) nota.hidden = true;
   }
   setInterval(() => { if (!document.hidden && !$('abas').hidden) desenharListas(); }, 90000);
-
-  // ---------- abas ----------
-  function abrirAvisos() {
-    $('tela-sexta').hidden = true; $('tela-avisos').hidden = false;
-    $('aba-sexta').classList.remove('ativa'); $('aba-avisos').classList.add('ativa');
-    $('aba-sexta').setAttribute('aria-pressed', 'false'); $('aba-avisos').setAttribute('aria-pressed', 'true');
-    ilhaEstado.aba = 'avisos'; desenharIlha();
-  }
-  $('aba-avisos').addEventListener('click', abrirAvisos);
-  document.addEventListener('ilha:aba', (e) => { ilhaEstado.aba = e.detail; });
 
   // ---------- inscrever e parear ----------
   let reg = null;
@@ -256,7 +304,7 @@
     if (!suporta) { mostrar('tela-parear'); $('sem-suporte').hidden = false; $('passo-permissao').hidden = true; estado('Sem suporte a avisos'); return; }
     try { reg = await navigator.serviceWorker.register('sw.js', { scope: './' }); } catch (e) { estado('Não consegui ligar o app'); return; }
     const s = Notification.permission === 'granted' ? await inscricao(false) : null;
-    if (s && guardado('enviado') === '1') { mostrar('tela-avisos'); desenhar(); return; }
+    if (s && guardado('enviado') === '1') { ir('inicio'); return; }
     mostrar('tela-parear');
     estado('Falta ligar os avisos');
     const em = guardado('email'); if (em) $('email').value = em;
@@ -295,7 +343,7 @@
       const corpo = `Pode enviar este e-mail como está. A ilha confere o código, guarda os dados abaixo e apaga este e-mail.\n\nAPARELHO:${aparelho}\nILHA-PAREAR:\n${dados}\n:FIM`;
       guardado('enviado', '1');
       location.href = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(corpo)}`;
-      setTimeout(() => { mostrar('tela-avisos'); desenhar(); }, 800);
+      setTimeout(() => ir('inicio'), 800);
     } catch (e) { erro('Não consegui preparar o pareamento: ' + (e && e.message || e)); }
   });
 
@@ -306,7 +354,8 @@
     $('passo-permissao').hidden = Notification.permission === 'granted'; $('passo-codigo').hidden = Notification.permission !== 'granted'; estado('Parear de novo');
   });
   if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', (e) => { if (e.data && e.data.novo) desenhar(); });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('tela-avisos').hidden) desenhar(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('abas').hidden) { desenharTopo(); desenhar(); } });
 
+  desenharAgentes();
   iniciar();
 })();
