@@ -184,6 +184,9 @@
           const texto = String(m.texto || '').slice(0, 400);
           const botao = /^Posso abrir/i.test(texto) ? 'Pode abrir' : /^Posso ler/i.test(texto) ? 'Pode ler' : 'Pode fazer';
           conversa.push({ tipo: 'confirmar', id: m.id, titulo: texto.replace(/\?$/, ''), botao, ts: Date.now() }); mudou = true; esperarAte = Date.now() + 180000; avisarAba();
+        } else if ((m.t === 'painel' || m.t === 'tarefa' || m.t === 'comando') && esperandoCanal.has(m.id)) {
+          // respostas do painel dos agentes, das tarefas e dos comandos (canal abaixo)
+          const r = esperandoCanal.get(m.id); esperandoCanal.delete(m.id); r(m);
         } else if (m.t === 'pedido' && /^[A-Za-z0-9_-]{8,64}$/.test(String(m.id))) {
           conversa.push({ tipo: 'pedido', id: m.id, agente: String(m.agente || '').slice(0, 40), titulo: String(m.titulo || '').slice(0, 160), texto: String(m.texto || '').slice(0, 1500), opcoes: (Array.isArray(m.opcoes) ? m.opcoes : []).slice(0, 4).map((o) => String(o).slice(0, 40)), ts: Date.now() });
           mudou = true; esperarAte = Date.now() + 180000; avisarAba();
@@ -235,6 +238,28 @@
     $('s-enviar').disabled = false;
   }
   function ajustar() { const c = $('s-texto'); c.style.height = 'auto'; c.style.height = Math.min(120, c.scrollHeight) + 'px'; }
+
+  // ---------- canal: painel dos agentes, tarefas e comandos (o app manda, a ilha responde pelo mesmo correio) ----------
+  const esperandoCanal = new Map(); // id -> resolver
+  async function canal(tipo, dados, esperarMs) {
+    if (!(await preparar())) throw new Error('A Sexta ainda não está ligada neste celular');
+    const est = await nuvem('/c/estado', {}); mostrarModo(est.pc);
+    if (!est.pc || !est.pc.vivo) throw new Error('O computador está desligado');
+    const id = novoId();
+    const resposta = new Promise((ok, falha) => {
+      const t = setTimeout(() => { esperandoCanal.delete(id); falha(new Error('O computador não respondeu a tempo')); }, esperarMs || 25000);
+      esperandoCanal.set(id, (m) => { clearTimeout(t); ok(m); });
+    });
+    await nuvem('/c/enviar', { blob: await cifrar({ ...dados, t: tipo, id, d: 'c', n: novoId(), ts: Date.now() }) });
+    esperarAte = Math.max(esperarAte, Date.now() + (esperarMs || 25000));
+    receber();
+    return resposta;
+  }
+  window.IlhaCanal = {
+    painel: () => canal('painel', {}, 20000),
+    tarefa: (agente, texto) => canal('tarefa', { agente: String(agente).slice(0, 40), texto: String(texto).slice(0, 1500) }, 25000),
+    comando: (c) => canal('comando', { c }, c === 'ler_listas' ? 90000 : 25000)
+  };
 
   // ---------- abas ----------
   async function abrirSexta() {
