@@ -1,4 +1,4 @@
-/* Ilha · modelo 2 "painel" (v11): grafite e menta, barra inferior com a Sexta no meio. */
+/* Ilha · modelo 2 "painel" (v11, relatório, agentes e atalhos na v12): grafite e menta, barra inferior com a Sexta no meio. */
 :root {
   --fundo: #0b0c0c; --sup: #151817; --sup2: #1d2120; --linha: #262b29; --trilho: #2a302e;
   --forte: #f1f5f3; --medio: #a5aeaa; --apagado: #8b9490;
@@ -209,5 +209,59 @@ h2 { font-size: 17px; font-weight: 700; }
 .env:disabled { opacity: .35; }
 .env:active { transform: scale(.94); }
 .env svg { width: 19px; height: 19px; fill: none; stroke: var(--menta-txt); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---------- v12: atalhos do computador ---------- */
+.atalhos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.atalhos button { display: grid; justify-items: center; gap: 6px; padding: 14px 6px; border-radius: 18px; background: var(--sup); box-shadow: 0 0 0 1px var(--linha) inset; font-size: 12.5px; font-weight: 600; line-height: 1.25; text-align: center; transition: transform .12s var(--suave), opacity .15s; }
+.atalhos button:active { transform: scale(.96); }
+.atalhos button:disabled { opacity: .4; }
+.atalhos button.ligado { box-shadow: 0 0 0 1.5px var(--amarelo) inset; color: var(--amarelo); }
+.atalhos svg { width: 22px; height: 22px; fill: none; stroke: var(--menta); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.atalhos button.ligado svg { stroke: var(--amarelo); }
+.cmd-nota { font-size: 13px; color: var(--medio); }
+.nota.ok { color: var(--menta); }
+.nota.erro { color: var(--amarelo); }
+.cmd-nota.ok { color: var(--menta); }
+.cmd-nota.erro { color: var(--amarelo); }
+.ag-av.trab { box-shadow: 0 0 0 2px var(--menta); }
+.ag small.trab { color: var(--menta); }
+
+/* ---------- v12: abas Andamento / Relatório ---------- */
+.seg { display: grid; grid-template-columns: 1fr 1fr; padding: 3px; border-radius: 14px; background: var(--sup); box-shadow: 0 0 0 1px var(--linha) inset; }
+.seg button { height: 34px; border-radius: 11px; font-size: 14px; font-weight: 600; color: var(--medio); }
+.seg button.ativa { background: var(--sup2); color: var(--forte); box-shadow: 0 1px 0 rgba(255, 255, 255, .04) inset; }
+#seg-andamento, #seg-relatorio { gap: 14px; }
+.rel { display: grid; gap: 8px; padding: 14px 0; }
+.rel + .rel { border-top: 1px solid var(--linha); }
+.rel-cab { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.rel-cab strong { font-size: 15px; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rel-cab span { font-size: 15px; font-weight: 700; color: var(--menta); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rel-cab span small { font-size: 11px; font-weight: 600; color: var(--apagado); margin-left: 4px; }
+.rel-nums { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.rel-nums div { background: var(--sup2); border-radius: 10px; padding: 7px 8px; display: grid; gap: 1px; min-width: 0; }
+.rel-nums b { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; }
+.rel-nums span { font-size: 10.5px; color: var(--apagado); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rel small { font-size: 12px; color: var(--apagado); font-variant-numeric: tabular-nums; }
+#rel-taxa { color: var(--menta); }
+.resumo div:first-child b#rel-disc { color: var(--forte); }
+
+/* ---------- v12: agentes ---------- */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chips button { height: 36px; padding: 0 15px; border-radius: 18px; background: var(--sup2); font-size: 14px; font-weight: 600; transition: transform .12s var(--suave); }
+.chips button[aria-checked="true"] { background: var(--menta); color: var(--menta-txt); }
+.chips button:active { transform: scale(.96); }
+.area { font: inherit; font-size: 16px; color: var(--forte); background: #0d0f0e; border: 1px solid var(--linha); border-radius: 14px; padding: 11px 13px; outline: none; width: 100%; resize: vertical; min-height: 84px; }
+.area:focus { border-color: #3a423f; }
+.btn:disabled { opacity: .45; }
+.l-hora { font-size: 12px; color: var(--apagado); font-variant-numeric: tabular-nums; }
+.at { display: grid; grid-template-columns: 40px 1fr; gap: 12px; padding: 13px 0; align-items: start; }
+.at + .at { border-top: 1px solid var(--linha); }
+.at .ag-av { width: 40px; height: 40px; font-size: 15px; }
+.at div { min-width: 0; display: grid; gap: 2px; }
+.at strong { font-size: 15px; font-weight: 600; }
+.at em { font-style: normal; font-size: 12px; font-weight: 700; }
+.at em.trabalhando { color: var(--menta); } .at em.esperando { color: var(--amarelo); } .at em.terminou { color: var(--apagado); }
+.at p { font-size: 13.5px; color: var(--medio); overflow-wrap: anywhere; }
+.at small { font-size: 12px; color: var(--apagado); }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
