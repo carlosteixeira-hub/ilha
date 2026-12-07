@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://gist.githubusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://gist.githubusercontent.com https://ilha-nuvem.carlos-teixeira-873.workers.dev; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -15,9 +15,10 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icone-180.png">
 <link rel="icon" href="icone-192.png">
-<link rel="stylesheet" href="estilo.css?v=5">
-<script src="config.js?v=5"></script>
-<script src="app.js?v=5" defer></script>
+<link rel="stylesheet" href="estilo.css?v=6">
+<script src="config.js?v=6"></script>
+<script src="app.js?v=6" defer></script>
+<script src="sexta.js?v=6" defer></script>
 </head>
 <body>
 <header class="topo">
@@ -25,6 +26,10 @@
     <h1>Ilha</h1>
     <p class="sub"><span class="ponto" id="ponto"></span><span id="estado">Carregando…</span></p>
   </div>
+  <nav class="abas" id="abas" hidden>
+    <button id="aba-avisos" class="aba ativa" aria-pressed="true">Avisos</button>
+    <button id="aba-sexta" class="aba" aria-pressed="false">Sexta<span class="bolinha" id="sexta-bolinha" hidden></span></button>
+  </nav>
 </header>
 
 <main>
@@ -77,6 +82,18 @@
     <div id="grupos"></div>
     <p class="vazio" id="vazio">Nenhum aviso ainda. Quando a ilha precisar de você, aparece aqui e na tela de bloqueio.</p>
     <button id="btn-repar" class="link fraco">Parear de novo</button>
+  </section>
+
+  <!-- 4. conversa com a Sexta -->
+  <section id="tela-sexta" hidden>
+    <p class="s-modo" id="s-modo">Conferindo o computador…</p>
+    <div id="s-msgs" aria-live="polite"></div>
+    <p class="vazio" id="s-vazio">Pergunte o que quiser. Com o computador ligado, a Sexta faz tudo que faz por lá e pede o seu "Sim" aqui antes de qualquer ação. Com ele desligado, ela só consulta a última leitura das listas.</p>
+    <p class="vazio" id="s-sem" hidden>A Sexta ainda não foi ligada neste celular. Deixe o computador ligado com a ilha aberta: em alguns segundos chega um aviso "Sexta ligada no celular".</p>
+    <form class="s-caixa" id="s-form" autocomplete="off">
+      <textarea id="s-texto" rows="1" maxlength="1500" placeholder="Fale com a Sexta" enterkeyhint="send"></textarea>
+      <button id="s-enviar" class="s-enviar" aria-label="Enviar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+    </form>
   </section>
 
   <p class="guarda">A ilha nunca pede senha nem cartão. O único código que você digita aqui é o de parear, que aparece na tela do seu computador.</p>

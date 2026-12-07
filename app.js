@@ -6,7 +6,7 @@
   const deB64u = (s) => { const b = atob(String(s).replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((String(s).length + 3) % 4)); return Uint8Array.from(b, (c) => c.charCodeAt(0)); };
   const guardado = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } return v; };
 
-  function mostrar(id) { ['tela-instalar', 'tela-parear', 'tela-avisos'].forEach((t) => { $(t).hidden = t !== id; }); }
+  function mostrar(id) { ['tela-instalar', 'tela-parear', 'tela-avisos', 'tela-sexta'].forEach((t) => { $(t).hidden = t !== id; }); if (id !== 'tela-avisos') $('abas').hidden = true; }
   function estado(txt, ok) { $('estado').textContent = txt; $('ponto').className = 'ponto' + (ok ? ' ok' : ''); }
   function erro(txt) { const e = $('erro'); e.textContent = txt || ''; e.hidden = !txt; }
 
@@ -27,7 +27,7 @@
     await new Promise((ok) => { const t = db.transaction('avisos', 'readwrite'); t.objectStore('avisos').clear(); t.oncomplete = ok; });
     desenhar();
   }
-  const TIPO = { listas: 'listas', agentes: 'agentes', pedido: 'agentes', chave: 'ok', email: 'email', seguranca: 'seguranca', pareado: 'ok', teste: 'ok', geral: 'geral' };
+  const TIPO = { sexta: 'agentes', listas: 'listas', agentes: 'agentes', pedido: 'agentes', chave: 'ok', email: 'email', seguranca: 'seguranca', pareado: 'ok', teste: 'ok', geral: 'geral' };
   const ICONE = {
     listas: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>',
     agentes: '<path d="M4 7h16M4 12h16M4 17h10"/>',

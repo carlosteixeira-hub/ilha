@@ -2,8 +2,8 @@
 // Não fala com servidor nenhum: só guarda os avisos aqui no celular.
 importScripts('./config.js');
 
-const VERSAO = 'ilha-v5';
-const ARQUIVOS = ['./', './index.html', './app.js', './estilo.css', './config.js', './manifest.webmanifest', './icone-180.png', './icone-192.png', './icone-512.png'];
+const VERSAO = 'ilha-v6';
+const ARQUIVOS = ['./', './index.html', './app.js', './sexta.js', './estilo.css', './config.js', './manifest.webmanifest', './icone-180.png', './icone-192.png', './icone-512.png'];
 
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(VERSAO).then((c) => c.addAll(ARQUIVOS)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => {
@@ -61,19 +61,25 @@ self.addEventListener('push', (e) => {
       const db = await banco();
       await new Promise((ok) => { const t = db.transaction('config', 'readwrite'); t.objectStore('config').put({ chave: a.e.c, gist: a.e.g, dono: /^[A-Za-z0-9-]{1,39}$/.test(String(a.e.u || '')) ? a.e.u : '', em: Date.now() }, 'listas'); t.oncomplete = ok; t.onerror = ok; });
     }
+    // aviso que liga a Sexta neste celular: a chave do aparelho e o endereço da caixa de correio (assinado pela sua ilha)
+    if (a.k === 'sexta' && a.e && /^[A-Za-z0-9_-]{43}$/.test(String(a.e.a)) && /^https:\/\/[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev$/.test(String(a.e.w))) {
+      const db = await banco();
+      await new Promise((ok) => { const t = db.transaction('config', 'readwrite'); t.objectStore('config').put({ a: a.e.a, w: a.e.w, em: Date.now() }, 'sexta'); t.oncomplete = ok; t.onerror = ok; });
+    }
     const aviso = { n: a.n, titulo: String(a.t || 'Ilha').slice(0, 80), texto: String(a.x || '').slice(0, 200), tipo: String(a.k || 'geral').slice(0, 12), ts: Number(a.ts) };
     await guardar(aviso);
     const abertos = await self.clients.matchAll({ type: 'window' });
     abertos.forEach((c) => c.postMessage({ novo: true }));
-    return self.registration.showNotification(aviso.titulo, { body: aviso.texto, icon: 'icone-192.png', badge: 'icone-192.png', tag: aviso.n, timestamp: aviso.ts });
+    return self.registration.showNotification(aviso.titulo, { body: aviso.texto, icon: 'icone-192.png', badge: 'icone-192.png', tag: aviso.n, timestamp: aviso.ts, data: { tipo: aviso.tipo } });
   })());
 });
 
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   e.waitUntil((async () => {
+    const sexta = ['sexta', 'pedido'].includes(String((e.notification.data || {}).tipo));
     const abertos = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    if (abertos.length) return abertos[0].focus();
-    return self.clients.openWindow('./');
+    if (abertos.length) { if (sexta) abertos[0].postMessage({ abrir: 'sexta' }); return abertos[0].focus(); }
+    return self.clients.openWindow(sexta ? './#sexta' : './');
   })());
 });
