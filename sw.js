@@ -2,7 +2,7 @@
 // Não fala com servidor nenhum: só guarda os avisos aqui no celular.
 importScripts('./config.js');
 
-const VERSAO = 'ilha-v7';
+const VERSAO = 'ilha-v8';
 const ARQUIVOS = ['./', './index.html', './app.js', './sexta.js', './estilo.css', './config.js', './manifest.webmanifest', './icone-180.png', './icone-192.png', './icone-512.png'];
 
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(VERSAO).then((c) => c.addAll(ARQUIVOS)).then(() => self.skipWaiting())); });
