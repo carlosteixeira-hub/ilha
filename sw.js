@@ -3,7 +3,7 @@
 // Avisos assinados pela NUVEM da ilha (chave que a própria ilha mandou, assinada) só valem se forem do tipo "listas".
 importScripts('./config.js');
 
-const VERSAO = 'ilha-v12';
+const VERSAO = 'ilha-v13';
 const ARQUIVOS = ['./', './index.html', './app.js', './sexta.js', './estilo.css', './config.js', './manifest.webmanifest', './icone-180.png', './icone-192.png', './icone-512.png'];
 
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(VERSAO).then((c) => c.addAll(ARQUIVOS)).then(() => self.skipWaiting())); });
