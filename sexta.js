@@ -263,6 +263,11 @@
     repetir: (nome, segundos) => canal('repetir', { nome: String(nome).slice(0, 80), segundos: segundos == null ? null : Number(segundos) }, 150000)
   };
 
+  // repetir lista direto pela nuvem (usuário robô do O2; funciona com o PC desligado)
+  window.IlhaNuvem = {
+    repetir: (nome, segundos) => nuvem('/c/repetir', { nome: String(nome).slice(0, 80), segundos: segundos == null ? null : Number(segundos) }),
+    codigo: (codigo) => nuvem('/c/codigo', { codigo: String(codigo).replace(/\D/g, '').slice(0, 8) })
+  };
   // ---------- abas ----------
   async function abrirSexta() {
     document.dispatchEvent(new CustomEvent('ilha:ir', { detail: 'sexta' })); // o app (app.js) mostra a tela e marca a aba

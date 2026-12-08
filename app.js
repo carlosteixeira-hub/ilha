@@ -348,7 +348,22 @@
       const b = el('button', 'rep-abrir', 'Rodar de novo'); b.type = 'button';
       b.addEventListener('click', () => { repetirEstado.set(l.n, { ...e, aberto: true, msg: '' }); desenharRelatorio(); });
       wrap.append(b);
-      if (e.msg) wrap.append(el('p', 'rep-msg' + (e.ok ? ' ok' : ' erro'), e.msg));
+      if (e.msg) wrap.append(el('p', 'rep-msg' + (e.ok ? ' ok' : e.pedeCodigo ? '' : ' erro'), e.msg));
+      if (e.pedeCodigo) {
+        const lin = el('div', 'rep-cod');
+        const inp = el('input'); inp.type = 'text'; inp.inputMode = 'numeric'; inp.autocomplete = 'one-time-code'; inp.maxLength = 8; inp.placeholder = 'Código do e-mail';
+        const env = el('button', 'btn', e.enviando ? 'Enviando…' : 'Enviar código'); env.type = 'button'; env.disabled = !!e.enviando;
+        env.addEventListener('click', async () => {
+          const cod = inp.value.replace(/\D/g, '');
+          if (cod.length < 4) { inp.focus(); return; }
+          e.enviando = true; repetirEstado.set(l.n, e); desenharRelatorio();
+          let m; try { m = await window.IlhaNuvem.codigo(cod); } catch (x) { m = { ok: false, texto: String((x && x.message) || x) }; }
+          if (m && m.precisaCodigo) Object.assign(e, { enviando: false, pedeCodigo: true, ok: false, msg: String(m.texto) });
+          else Object.assign(e, { enviando: false, pedeCodigo: false, ok: !!(m && m.ok), msg: String((m && m.texto) || 'Não deu.') });
+          repetirEstado.set(l.n, e); desenharRelatorio();
+        });
+        lin.append(inp, env); wrap.append(lin);
+      }
       return wrap;
     }
     const op = (valor, texto) => {
@@ -364,14 +379,21 @@
     const sim = el('button', 'btn rep-sim', e.enviando ? 'Mandando para o O2…' : 'Sim, rodar de novo'); sim.type = 'button'; sim.disabled = !!e.enviando;
     const nao = el('button', 'rep-nao', 'Cancelar'); nao.type = 'button'; nao.disabled = !!e.enviando;
     nao.addEventListener('click', () => { repetirEstado.set(l.n, { ...e, aberto: false, msg: '' }); desenharRelatorio(); });
-    sim.addEventListener('click', async () => {
-      if (!window.IlhaCanal) { e.msg = 'A Sexta ainda não está ligada neste celular.'; e.ok = false; e.aberto = false; repetirEstado.set(l.n, e); desenharRelatorio(); return; }
-      e.enviando = true; repetirEstado.set(l.n, e); desenharRelatorio();
-      try {
-        const m = await window.IlhaCanal.repetir(l.n, e.opcao === 'na' ? null : e.segundos);
-        Object.assign(e, { enviando: false, aberto: false, ok: !!m.ok, msg: String(m.texto || (m.ok ? 'Pronto.' : 'Não deu.')) });
-      } catch (x) { Object.assign(e, { enviando: false, aberto: false, ok: false, msg: String((x && x.message) || x) }); }
+    const terminar = (m) => {
+      if (m && m.precisaCodigo) Object.assign(e, { enviando: false, aberto: false, pedeCodigo: true, ok: false, msg: String(m.texto || 'Digite o código do O2.') });
+      else Object.assign(e, { enviando: false, aberto: false, pedeCodigo: false, ok: !!(m && m.ok), msg: String((m && m.texto) || (m && m.ok ? 'Pronto.' : 'Não deu.')) });
       repetirEstado.set(l.n, e); desenharRelatorio();
+    };
+    sim.addEventListener('click', async () => {
+      if (!window.IlhaCanal && !window.IlhaNuvem) { e.msg = 'A Sexta ainda não está ligada neste celular.'; e.ok = false; e.aberto = false; repetirEstado.set(l.n, e); desenharRelatorio(); return; }
+      e.enviando = true; repetirEstado.set(l.n, e); desenharRelatorio();
+      const seg = e.opcao === 'na' ? null : e.segundos;
+      try {
+        // 1º a nuvem (usuário robô, sem precisar do PC); se ela ainda não tem o robô, vai pelo PC
+        let m = window.IlhaNuvem ? await window.IlhaNuvem.repetir(l.n, seg).catch((x) => { if (/nuvem 404/.test(String(x && x.message))) return { semRobo: true }; throw x; }) : { semRobo: true }; // 404 = nuvem antiga
+        if (m && m.semRobo) m = await window.IlhaCanal.repetir(l.n, seg);
+        terminar(m);
+      } catch (x) { terminar({ ok: false, texto: String((x && x.message) || x) }); }
     });
     wrap.classList.add('aberto');
     wrap.append(op('na', 'Só os não atendidos'), opSeg, el('p', 'rep-pergunta', resumo), el('p', 'rep-aviso', 'Liga para os clientes de verdade. Precisa do computador ligado.'));

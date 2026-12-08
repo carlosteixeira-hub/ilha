@@ -282,3 +282,6 @@ h2 { font-size: 17px; font-weight: 700; }
 .rep-msg { font-size: 13px; margin: 0; }
 .rep-msg.ok { color: var(--verde); }
 .rep-msg.erro { color: var(--vermelho); }
+.rep-cod { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.rep-cod input { background: var(--sup2); color: var(--forte); border: 1px solid var(--linha); border-radius: 12px; padding: 11px 12px; font: inherit; font-size: 17px; letter-spacing: .12em; font-variant-numeric: tabular-nums; }
+.rep-cod .btn { padding: 11px 16px; }
