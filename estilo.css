@@ -265,3 +265,20 @@ h2 { font-size: 17px; font-weight: 700; }
 .at small { font-size: 12px; color: var(--apagado); }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* rodar a lista de novo (Repetir do O2) */
+.rep { display: grid; gap: 8px; }
+.rep-abrir { justify-self: start; font-size: 13px; font-weight: 600; color: var(--forte); background: var(--sup2); border-radius: 16px; padding: 7px 13px; transition: transform .12s var(--suave); }
+.rep-abrir:active { transform: scale(.97); }
+.rep.aberto { background: var(--sup2); border-radius: 14px; padding: 12px; gap: 10px; }
+.rep-op { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--forte); flex-wrap: wrap; }
+.rep-op input { accent-color: var(--verde); width: 18px; height: 18px; margin: 0; }
+.rep-seg { background: var(--sup); color: var(--forte); border: 1px solid var(--linha); border-radius: 8px; padding: 3px 6px; font: inherit; }
+.rep-pergunta { font-size: 14px; font-weight: 600; color: var(--forte); margin: 2px 0 0; }
+.rep-aviso { font-size: 12px; color: var(--amarelo); margin: 0; }
+.rep-bts { display: grid; grid-template-columns: 1fr 1.6fr; gap: 8px; }
+.rep-nao { border-radius: 24px; padding: 12px; color: var(--medio); background: transparent; border: 1px solid var(--linha); font-weight: 600; }
+.rep-sim[disabled] { opacity: .6; }
+.rep-msg { font-size: 13px; margin: 0; }
+.rep-msg.ok { color: var(--verde); }
+.rep-msg.erro { color: var(--vermelho); }

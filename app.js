@@ -334,9 +334,49 @@
       const caixa = (v, t) => { const c = el('div'); c.append(el('b', null, v == null ? '–' : num(v)), el('span', null, t)); g.append(c); };
       caixa(l.at, 'atendidos'); caixa(l.na, 'não atend.'); caixa(l.oc, 'ocupado'); caixa(l.outros, 'outros');
       row.append(g, el('small', null, num(l.disc) + ' discados de ' + num(l.tot) + (l.rodando ? ' · ' + num(l.pend) + ' faltam' : ' · terminou')));
+      row.append(blocoRepetir(l));
       box.append(row);
     }
     $('rel-nota').textContent = 'Leitura das ' + hora(R.ts) + '.' + (R.detalhe ? '' : ' Ocupado e não atenderam aparecem quando o computador ler o O2 pela API.') + ' "Outros" soma indisponível, inválido, falha e bloqueado.';
+  }
+  // ---------- rodar a lista de novo (Repetir do Controle de Disparo do O2, pela ilha do PC) ----------
+  const repetirEstado = new Map(); // nome -> { aberto, opcao, segundos, enviando, msg, ok }
+  function blocoRepetir(l) {
+    const e = repetirEstado.get(l.n) || { aberto: false, opcao: 'na', segundos: 5 };
+    const wrap = el('div', 'rep');
+    if (!e.aberto) {
+      const b = el('button', 'rep-abrir', 'Rodar de novo'); b.type = 'button';
+      b.addEventListener('click', () => { repetirEstado.set(l.n, { ...e, aberto: true, msg: '' }); desenharRelatorio(); });
+      wrap.append(b);
+      if (e.msg) wrap.append(el('p', 'rep-msg' + (e.ok ? ' ok' : ' erro'), e.msg));
+      return wrap;
+    }
+    const op = (valor, texto) => {
+      const lab = el('label', 'rep-op'); const r = el('input'); r.type = 'radio'; r.name = 'rep-' + l.n; r.checked = e.opcao === valor; r.disabled = !!e.enviando;
+      r.addEventListener('change', () => { e.opcao = valor; repetirEstado.set(l.n, e); desenharRelatorio(); });
+      lab.append(r, el('span', null, texto)); return lab;
+    };
+    const seg = el('select', 'rep-seg'); seg.disabled = !!e.enviando;
+    for (const v of [5, 10, 15]) { const o = el('option', null, String(v)); o.value = String(v); o.selected = e.segundos === v; seg.append(o); }
+    seg.addEventListener('change', () => { e.segundos = Number(seg.value); e.opcao = 'seg'; repetirEstado.set(l.n, e); desenharRelatorio(); });
+    const opSeg = op('seg', 'Itens com duração máxima de '); opSeg.append(seg, el('span', null, ' s'));
+    const resumo = e.opcao === 'na' ? `Rodar a ${l.n} de novo só com quem não atendeu?` : `Rodar a ${l.n} de novo com os itens de até ${e.segundos} s?`;
+    const sim = el('button', 'btn rep-sim', e.enviando ? 'Mandando para o O2…' : 'Sim, rodar de novo'); sim.type = 'button'; sim.disabled = !!e.enviando;
+    const nao = el('button', 'rep-nao', 'Cancelar'); nao.type = 'button'; nao.disabled = !!e.enviando;
+    nao.addEventListener('click', () => { repetirEstado.set(l.n, { ...e, aberto: false, msg: '' }); desenharRelatorio(); });
+    sim.addEventListener('click', async () => {
+      if (!window.IlhaCanal) { e.msg = 'A Sexta ainda não está ligada neste celular.'; e.ok = false; e.aberto = false; repetirEstado.set(l.n, e); desenharRelatorio(); return; }
+      e.enviando = true; repetirEstado.set(l.n, e); desenharRelatorio();
+      try {
+        const m = await window.IlhaCanal.repetir(l.n, e.opcao === 'na' ? null : e.segundos);
+        Object.assign(e, { enviando: false, aberto: false, ok: !!m.ok, msg: String(m.texto || (m.ok ? 'Pronto.' : 'Não deu.')) });
+      } catch (x) { Object.assign(e, { enviando: false, aberto: false, ok: false, msg: String((x && x.message) || x) }); }
+      repetirEstado.set(l.n, e); desenharRelatorio();
+    });
+    wrap.classList.add('aberto');
+    wrap.append(op('na', 'Só os não atendidos'), opSeg, el('p', 'rep-pergunta', resumo), el('p', 'rep-aviso', 'Liga para os clientes de verdade. Precisa do computador ligado.'));
+    const bts = el('div', 'rep-bts'); bts.append(nao, sim); wrap.append(bts);
+    return wrap;
   }
   function textoRelatorio() {
     const R = linhasRelatorio(); if (!R) return '';

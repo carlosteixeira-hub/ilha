@@ -184,7 +184,7 @@
           const texto = String(m.texto || '').slice(0, 400);
           const botao = /^Posso abrir/i.test(texto) ? 'Pode abrir' : /^Posso ler/i.test(texto) ? 'Pode ler' : 'Pode fazer';
           conversa.push({ tipo: 'confirmar', id: m.id, titulo: texto.replace(/\?$/, ''), botao, ts: Date.now() }); mudou = true; esperarAte = Date.now() + 180000; avisarAba();
-        } else if ((m.t === 'painel' || m.t === 'tarefa' || m.t === 'comando') && esperandoCanal.has(m.id)) {
+        } else if ((m.t === 'painel' || m.t === 'tarefa' || m.t === 'comando' || m.t === 'repetir') && esperandoCanal.has(m.id)) {
           // respostas do painel dos agentes, das tarefas e dos comandos (canal abaixo)
           const r = esperandoCanal.get(m.id); esperandoCanal.delete(m.id); r(m);
         } else if (m.t === 'pedido' && /^[A-Za-z0-9_-]{8,64}$/.test(String(m.id))) {
@@ -258,7 +258,9 @@
   window.IlhaCanal = {
     painel: () => canal('painel', {}, 20000),
     tarefa: (agente, texto) => canal('tarefa', { agente: String(agente).slice(0, 40), texto: String(texto).slice(0, 1500) }, 25000),
-    comando: (c) => canal('comando', { c }, c === 'ler_listas' ? 90000 : 25000)
+    comando: (c) => canal('comando', { c }, c === 'ler_listas' ? 90000 : 25000),
+    // repetir lista do O2: segundos null = só os não atendidos; 5, 10 ou 15 = itens com essa duração máxima
+    repetir: (nome, segundos) => canal('repetir', { nome: String(nome).slice(0, 80), segundos: segundos == null ? null : Number(segundos) }, 150000)
   };
 
   // ---------- abas ----------
