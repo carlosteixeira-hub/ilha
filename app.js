@@ -214,6 +214,7 @@
     if (!r.ok) return null; // nuvem antiga (sem /c/listas) ou fora do ar: fica com o arquivo do PC
     const j = await r.json().catch(() => null);
     const f = j && j.foto;
+    st.o2Nuvem = j && j.o2 && typeof j.o2 === 'object' ? { ok: !!j.o2.ok, ts: Number(j.o2.ts) || 0, erro: String(j.o2.erro || '').slice(0, 120) } : null; // como foi a última leitura da nuvem
     if (!f || !Array.isArray(f.listas) || !Number(f.ts)) return null;
     return { v: 1, ts: Number(f.ts), fonte: f.fonte === 'nuvem' ? 'nuvem' : 'pc', listas: f.listas.slice(0, 30).map((l) => ({ n: String(l.n || '').slice(0, 40), p: Number(l.pct) || 0, pend: Number(l.pend) || 0, at: Number(l.at) || 0, tot: Number(l.tot) || 0 })) };
   }
@@ -261,7 +262,7 @@
     const car = $('carrossel'); const todas = $('todas-listas'); const nota = $('l-nota');
     if (!d) {
       if (!falha && !st.listas) { car.textContent = ''; car.append(el('div', 'cl vazia', 'As listas aparecem aqui quando a ilha (ou a nuvem) ler o O2.')); $('listas-vazio').hidden = false; todas.hidden = true; }
-      if (falha) { nota.hidden = false; nota.textContent = 'Não consegui ler as listas agora (' + String(falha.message || falha).slice(0, 60) + '). Tento de novo em 1 minuto e meio.'; }
+      if (falha) { nota.hidden = false; nota.textContent = 'Não consegui ler as listas agora (' + String(falha.message || falha).slice(0, 60) + '). Tento de novo em 1 minuto.'; }
       if (!st.listas) return;
       d = st.listas;
     }
@@ -297,11 +298,14 @@
     }
     const velho = Date.now() - d.ts > 10 * 60000;
     nota.hidden = !velho && !falha;
-    if (velho) nota.textContent = 'Última leitura às ' + hora(d.ts) + (d.fonte === 'nuvem' ? '. A nuvem não está conseguindo ler o O2 agora.' : '. O computador pode estar desligado.');
+    const o = st.o2Nuvem;
+    if (velho) nota.textContent = 'Última leitura às ' + hora(d.ts) + (o && !o.ok && o.erro ? '. A nuvem não conseguiu ler o O2: ' + o.erro + '.' : d.fonte === 'nuvem' ? '. A nuvem não está conseguindo ler o O2 agora.' : '. O computador pode estar desligado.');
+    else if (!falha && d.fonte === 'nuvem') { nota.hidden = false; nota.textContent = 'Lido direto do O2 pela nuvem às ' + hora(d.ts) + '. Atualiza a cada minuto.'; }
     else if (!falha) nota.hidden = true;
     desenharRelatorio();
   }
-  setInterval(() => { if (!document.hidden && !$('abas').hidden) desenharListas(); }, 90000);
+  // a nuvem lê o O2 a cada minuto: o app busca no mesmo ritmo, e na hora em que você volta para ele
+  setInterval(() => { if (!document.hidden && !$('abas').hidden) desenharListas(); }, 60000);
 
   // ---------- relatório das listas ----------
   const pctTxt = (a, b) => (b ? (Math.round((a / b) * 1000) / 10).toLocaleString('pt-BR') + '%' : '–');
@@ -516,7 +520,7 @@
     $('passo-permissao').hidden = Notification.permission === 'granted'; $('passo-codigo').hidden = Notification.permission !== 'granted'; estado('Parear de novo');
   });
   if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', (e) => { if (e.data && e.data.novo) desenhar(); });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('abas').hidden) { desenharTopo(); desenhar(); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('abas').hidden) { desenharTopo(); desenhar(); desenharListas(); } });
 
   desenharAgentes();
   desenharAtalhos();
