@@ -342,7 +342,7 @@
   // ---------- rodar a lista de novo (Repetir do Controle de Disparo do O2, pela ilha do PC) ----------
   const repetirEstado = new Map(); // nome -> { aberto, opcao, segundos, enviando, msg, ok }
   function blocoRepetir(l) {
-    const e = repetirEstado.get(l.n) || { aberto: false, opcao: 'na', segundos: 5 };
+    const e = repetirEstado.get(l.n) || { aberto: false, opcao: 'cp', segundos: 5 };
     const wrap = el('div', 'rep');
     if (!e.aberto) {
       const b = el('button', 'rep-abrir', 'Rodar de novo'); b.type = 'button';
@@ -375,7 +375,7 @@
     for (const v of [5, 10, 15]) { const o = el('option', null, String(v)); o.value = String(v); o.selected = e.segundos === v; seg.append(o); }
     seg.addEventListener('change', () => { e.segundos = Number(seg.value); e.opcao = 'seg'; repetirEstado.set(l.n, e); desenharRelatorio(); });
     const opSeg = op('seg', 'Itens com duração máxima de '); opSeg.append(seg, el('span', null, ' s'));
-    const resumo = e.opcao === 'na' ? `Rodar a ${l.n} de novo só com quem não atendeu?` : `Rodar a ${l.n} de novo com os itens de até ${e.segundos} s?`;
+    const resumo = e.opcao === 'cp' ? `Religar quem caiu na caixa postal na ${l.n}? O O2 tenta de novo 1 vez, 60 min depois.` : e.opcao === 'na' ? `Rodar a ${l.n} de novo só com quem não atendeu?` : `Rodar a ${l.n} de novo com os itens de até ${e.segundos} s?`;
     const sim = el('button', 'btn rep-sim', e.enviando ? 'Mandando para o O2…' : 'Sim, rodar de novo'); sim.type = 'button'; sim.disabled = !!e.enviando;
     const nao = el('button', 'rep-nao', 'Cancelar'); nao.type = 'button'; nao.disabled = !!e.enviando;
     nao.addEventListener('click', () => { repetirEstado.set(l.n, { ...e, aberto: false, msg: '' }); desenharRelatorio(); });
@@ -388,6 +388,10 @@
       if (!window.IlhaCanal && !window.IlhaNuvem) { e.msg = 'A Sexta ainda não está ligada neste celular.'; e.ok = false; e.aberto = false; repetirEstado.set(l.n, e); desenharRelatorio(); return; }
       e.enviando = true; repetirEstado.set(l.n, e); desenharRelatorio();
       const seg = e.opcao === 'na' ? null : e.segundos;
+      if (e.opcao === 'cp') { // renitência pela nuvem (API do O2), não precisa do PC
+        try { terminar(await window.IlhaNuvem.renitencia(l.n)); } catch (x) { terminar({ ok: false, texto: String((x && x.message) || x) }); }
+        return;
+      }
       try {
         // 1º a nuvem (usuário robô, sem precisar do PC); se ela ainda não tem o robô, vai pelo PC
         let m = window.IlhaNuvem ? await window.IlhaNuvem.repetir(l.n, seg).catch((x) => { if (/nuvem 404/.test(String(x && x.message))) return { semRobo: true }; throw x; }) : { semRobo: true }; // 404 = nuvem antiga
@@ -396,7 +400,7 @@
       } catch (x) { terminar({ ok: false, texto: String((x && x.message) || x) }); }
     });
     wrap.classList.add('aberto');
-    wrap.append(op('na', 'Só os não atendidos'), opSeg, el('p', 'rep-pergunta', resumo), el('p', 'rep-aviso', 'Liga para os clientes de verdade. Precisa do computador ligado.'));
+    wrap.append(op('cp', 'Religar caixa postal (pela nuvem, sem o PC)'), op('na', 'Repetir só os não atendidos (como no site)'), opSeg, el('p', 'rep-pergunta', resumo), el('p', 'rep-aviso', e.opcao === 'cp' ? 'Liga para os clientes de verdade.' : 'Liga para os clientes de verdade. Precisa do computador ligado.'));
     const bts = el('div', 'rep-bts'); bts.append(nao, sim); wrap.append(bts);
     return wrap;
   }

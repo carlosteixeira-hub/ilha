@@ -272,6 +272,7 @@
   // repetir lista direto pela nuvem (usuário robô do O2; funciona com o PC desligado)
   window.IlhaNuvem = {
     repetir: (nome, segundos) => nuvem('/c/repetir', { nome: String(nome).slice(0, 80), segundos: segundos == null ? null : Number(segundos) }),
+    renitencia: (nome) => nuvem('/c/renitencia', { nome: String(nome).slice(0, 80) }),
     codigo: (codigo) => nuvem('/c/codigo', { codigo: String(codigo).replace(/\D/g, '').slice(0, 8) })
   };
   // ---------- abas ----------
