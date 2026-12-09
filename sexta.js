@@ -94,7 +94,9 @@
         cab.append(t, el('time', null, hora(m.ts)));
         c.append(cab);
         if (m.tipo === 'pedido' && m.texto && m.texto !== m.titulo) c.append(el('p', 'p-det', m.texto));
-        if (m.feito) {
+        if (m.fimTexto) {
+          const f = el('div', 'feito'); f.append(el('i', m.fimTexto.startsWith('Este') ? 'nao' : ''), el('span', null, m.fimTexto)); c.append(f);
+        } else if (m.feito) {
           const f = el('div', 'feito'); const sim = m.feito === 'Sim, pode' || (m.tipo === 'pedido' && ((m.opcoes || [])[0] === m.feito || !(m.opcoes || []).includes(m.feito)));
           f.append(el('i', sim ? '' : 'nao'), el('span', null, m.tipo === 'confirmar' ? (sim ? 'Você autorizou' : 'Você não autorizou') : 'Você respondeu: ' + m.feito));
           c.append(f);
@@ -187,6 +189,10 @@
         } else if ((m.t === 'painel' || m.t === 'tarefa' || m.t === 'comando' || m.t === 'repetir') && esperandoCanal.has(m.id)) {
           // respostas do painel dos agentes, das tarefas e dos comandos (canal abaixo)
           const r = esperandoCanal.get(m.id); esperandoCanal.delete(m.id); r(m);
+        } else if (m.t === 'pedido_fim') {
+          // resolvido no computador: some dos pendentes e fica marcado
+          const p = conversa.find((x) => x.tipo === 'pedido' && x.id === m.id && !x.feito);
+          if (p) { p.feito = String(m.resposta || '') || 'ok'; p.fimTexto = m.expirou ? 'Este pedido expirou' : (m.resposta ? 'Respondido no computador: ' + String(m.resposta).slice(0, 160) : 'Resolvido no computador'); mudou = true; }
         } else if (m.t === 'pedido' && /^[A-Za-z0-9_-]{8,64}$/.test(String(m.id))) {
           conversa.push({ tipo: 'pedido', id: m.id, agente: String(m.agente || '').slice(0, 40), titulo: String(m.titulo || '').slice(0, 160), texto: String(m.texto || '').slice(0, 1500), opcoes: (Array.isArray(m.opcoes) ? m.opcoes : []).slice(0, 4).map((o) => String(o).slice(0, 40)), ts: Date.now() });
           mudou = true; esperarAte = Date.now() + 180000; avisarAba();
