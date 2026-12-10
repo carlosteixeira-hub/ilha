@@ -97,6 +97,21 @@
     </div>
 
     <div class="bloco">
+      <div class="bloco-cab"><h2>Lembretes</h2></div>
+      <form class="lemb-form caixa" id="lemb-form" autocomplete="off">
+        <input id="lemb-texto" maxlength="200" placeholder="Lembrar de…" aria-label="O que lembrar" enterkeyhint="done">
+        <div class="lemb-linha">
+          <input id="lemb-quando" type="datetime-local" aria-label="Quando">
+          <button type="submit" class="b-menta" id="lemb-btn">Lembrar</button>
+        </div>
+        <div class="lemb-chips"><button type="button" data-lemb="30">Em 30 min</button><button type="button" data-lemb="60">Em 1 h</button><button type="button" data-lemb="180">Em 3 h</button><button type="button" data-lemb="amanha9">Amanhã 9h</button></div>
+        <p class="cmd-nota" id="lemb-nota" hidden></p>
+      </form>
+      <ul class="lista caixa lemb-lista" id="lemb-lista"></ul>
+      <p class="vazio" id="lemb-vazio" hidden>Nenhum lembrete marcado.</p>
+    </div>
+
+    <div class="bloco">
       <div class="bloco-cab"><h2>Últimos avisos</h2><button type="button" class="mais" data-ir="avisos">Ver todos</button></div>
       <ul class="lista caixa" id="ultimos"></ul>
       <p class="vazio" id="ultimos-vazio">Nenhum aviso ainda.</p>
@@ -156,8 +171,16 @@
       <p class="nota">Pareie de novo só se a ilha do computador pedir ou se os avisos pararem de chegar.</p>
       <button id="btn-repar" class="btn fraco">Parear de novo</button>
     </div>
+    <div class="cartao">
+      <h2>Widget na tela de bloqueio</h2>
+      <p class="nota">Mostra as listas rodando, a hora prevista de fim e o próximo lembrete. Precisa do app gratuito <b>Scriptable</b> (App Store). A chave do widget só deixa ler o resumo, nada mais.</p>
+      <button id="wid-gerar" class="btn">Criar chave e copiar script</button>
+      <button id="wid-apagar" class="btn fraco">Desligar widget</button>
+      <p class="cmd-nota" id="wid-nota" hidden></p>
+      <textarea id="wid-script" class="wid-script" rows="6" readonly hidden></textarea>
+    </div>
     <p class="guarda">A ilha nunca pede senha nem cartão. O único código que você digita aqui é o de parear, que aparece na tela do seu computador.</p>
-    <p class="guarda">Ilha · app v13</p>
+    <p class="guarda">Ilha · app v18</p>
   </section>
 
   <!-- 7. conversa com a Sexta -->

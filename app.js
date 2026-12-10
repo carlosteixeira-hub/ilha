@@ -216,13 +216,15 @@
     const f = j && j.foto;
     st.o2Nuvem = j && j.o2 && typeof j.o2 === 'object' ? { ok: !!j.o2.ok, ts: Number(j.o2.ts) || 0, erro: String(j.o2.erro || '').slice(0, 120) } : null; // como foi a última leitura da nuvem
     if (!f || !Array.isArray(f.listas) || !Number(f.ts)) return null;
-    return { v: 1, ts: Number(f.ts), fonte: f.fonte === 'nuvem' ? 'nuvem' : 'pc', listas: f.listas.slice(0, 30).map((l) => ({ n: String(l.n || '').slice(0, 40), p: Number(l.pct) || 0, pend: Number(l.pend) || 0, at: Number(l.at) || 0, tot: Number(l.tot) || 0 })) };
+    return { v: 1, ts: Number(f.ts), fonte: f.fonte === 'nuvem' ? 'nuvem' : 'pc', listas: f.listas.slice(0, 30).map((l) => ({ n: String(l.n || '').slice(0, 40), p: Number(l.pct) || 0, pend: Number(l.pend) || 0, at: Number(l.at) || 0, tot: Number(l.tot) || 0, fim: Number(l.fim) || null })) };
   }
   async function lerListas() {
     const [g, n] = await Promise.allSettled([lerListasPC(), lerListasNuvem()]);
     const a = g.status === 'fulfilled' ? g.value : null, b = n.status === 'fulfilled' ? n.value : null;
     if (a && a.listas.some((l) => l.proc != null || l.na != null)) st.detalhe = a; // o relatório usa o arquivo do PC (tem ocupado, não atenderam...)
     if (!a && !b) { if (g.status === 'rejected') throw g.reason; return null; }
+    // a previsão de fim só a nuvem calcula: passa para a leitura do PC também
+    if (a && b) for (const l of a.listas) { const x = b.listas.find((y) => y.n === l.n); if (x && x.fim) l.fim = x.fim; }
     if (!a || (b && b.ts > a.ts)) return b;
     return a;
   }
@@ -241,6 +243,16 @@
     const claro = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bin.slice(0, 12) }, chaveCripto, bin.slice(12)); // falha se alguém mexeu
     const d = JSON.parse(new TextDecoder().decode(claro));
     return d && d.v === 1 && Array.isArray(d.listas) ? d : null;
+  }
+  // "acaba ~16h10" (ou "acaba amanhã ~9h") pela previsão da nuvem
+  function previsao(l) {
+    if (!l.fim || !(l.pend > 0)) return '';
+    const f = new Date(l.fim), hoje = new Date();
+    const hm = f.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }).replace(':', 'h');
+    if (f.toDateString() === hoje.toDateString()) return 'acaba ~' + hm;
+    const amanha = new Date(hoje); amanha.setDate(hoje.getDate() + 1);
+    if (f.toDateString() === amanha.toDateString()) return 'acaba amanhã ~' + hm;
+    return 'acaba ' + f.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '') + ' ~' + hm;
   }
   function barra(feito, quase) {
     const b = el('span', 'barra');
@@ -281,6 +293,7 @@
       const c = el('button', 'cl'); c.type = 'button';
       const top = el('div', 'cl-top'); top.append(anel(f), el('span', 'selo' + (quase ? ' quase' : ''), quase ? 'Quase no fim' : 'Rodando'));
       const t = el('div'); t.append(el('strong', null, l.n), el('small', null, num(l.pend) + ' faltam · ' + num(l.at) + ' atendidos'));
+      if (previsao(l)) t.append(el('small', 'prev', previsao(l)));
       c.append(top, t);
       c.addEventListener('click', () => ir('listas'));
       car.append(c);
@@ -293,7 +306,7 @@
       const cab = el('div', 'lt-cab'); cab.append(el('strong', null, l.n), rodandoEsta ? el('span', null, f + '%') : el('span', 'selo fim', 'Terminou'));
       row.append(cab);
       if (rodandoEsta) row.append(barra(f, quase));
-      row.append(el('small', null, rodandoEsta ? num(l.pend) + ' faltam de ' + num(l.tot) + ' · ' + num(l.at) + ' atendidos' : num(l.tot) + ' números · ' + num(l.at) + ' atendidos'));
+      row.append(el('small', null, rodandoEsta ? num(l.pend) + ' faltam de ' + num(l.tot) + ' · ' + num(l.at) + ' atendidos' + (previsao(l) ? ' · ' + previsao(l) : '') : num(l.tot) + ' números · ' + num(l.at) + ' atendidos'));
       todas.append(row);
     }
     const velho = Date.now() - d.ts > 10 * 60000;
@@ -304,6 +317,119 @@
     else if (!falha) nota.hidden = true;
     desenharRelatorio();
   }
+  // ---------- lembretes (a nuvem avisa na hora, com o PC ligado ou não) ----------
+  async function nuvemSexta(caminho, corpo) {
+    const S = await lerConfig('sexta');
+    if (!S || !/^[A-Za-z0-9_-]{43}$/.test(S.a || '') || !NUVEM_OK.test(S.w || '')) throw new Error('A Sexta ainda não está ligada neste celular.');
+    const r = await fetch(S.w + caminho, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Ilha-Aparelho': S.a }, body: JSON.stringify(corpo || {}), credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store' });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.texto || j.erro || 'nuvem ' + r.status);
+    return { ...j, w: S.w };
+  }
+  function quandoTxt(t) {
+    const d = new Date(t), hoje = new Date(); const amanha = new Date(hoje); amanha.setDate(hoje.getDate() + 1);
+    const hm = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    if (d.toDateString() === hoje.toDateString()) return 'hoje ' + hm;
+    if (d.toDateString() === amanha.toDateString()) return 'amanhã ' + hm;
+    return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' ' + hm;
+  }
+  const paraInput = (t) => { const d = new Date(t - new Date(t).getTimezoneOffset() * 60000); return d.toISOString().slice(0, 16); };
+  async function desenharLembretes() {
+    const box = $('lemb-lista'); const vazio = $('lemb-vazio');
+    let j; try { j = await nuvemSexta('/c/lembrete', { acao: 'listar' }); } catch (e) { box.textContent = ''; vazio.hidden = false; vazio.textContent = String(e.message || e); return; }
+    box.textContent = '';
+    const ls = (j.lembretes || []).filter((x) => x.quando > Date.now() - 60000);
+    vazio.hidden = ls.length > 0; vazio.textContent = 'Nenhum lembrete marcado.';
+    for (const l of ls) {
+      const li = el('li', 'lemb');
+      const t = el('div'); t.append(el('strong', null, l.texto), el('small', null, quandoTxt(l.quando)));
+      const x = el('button', 'lemb-x', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Apagar lembrete');
+      x.addEventListener('click', async () => { x.disabled = true; try { await nuvemSexta('/c/lembrete', { acao: 'apagar', id: l.id }); } catch { /* tenta de novo na próxima */ } desenharLembretes(); });
+      li.append(t, x); box.append(li);
+    }
+  }
+  function prepararLembretes() {
+    const f = $('lemb-form'); if (!f) return;
+    const q = $('lemb-quando');
+    q.value = paraInput(Date.now() + 3600000);
+    document.querySelectorAll('[data-lemb]').forEach((b) => b.addEventListener('click', () => {
+      const v = b.dataset.lemb; const d = new Date();
+      if (v === 'amanha9') { d.setDate(d.getDate() + 1); d.setHours(9, 0, 0, 0); } else d.setTime(Date.now() + Number(v) * 60000);
+      q.value = paraInput(d.getTime());
+    }));
+    f.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const texto = $('lemb-texto').value.trim(); const quando = new Date(q.value).getTime();
+      const nota = $('lemb-nota'); nota.hidden = false;
+      if (!texto) { nota.textContent = 'Escreva o que é para lembrar.'; return; }
+      if (!Number.isFinite(quando) || quando < Date.now() - 60000) { nota.textContent = 'Escolha uma hora que ainda não passou.'; return; }
+      $('lemb-btn').disabled = true;
+      try { await nuvemSexta('/c/lembrete', { acao: 'criar', texto, quando }); $('lemb-texto').value = ''; nota.textContent = 'Combinado: aviso ' + quandoTxt(quando) + ', mesmo com o computador desligado.'; }
+      catch (e) { nota.textContent = String(e.message || e); }
+      $('lemb-btn').disabled = false; desenharLembretes();
+    });
+    desenharLembretes();
+  }
+  prepararLembretes();
+
+  // ---------- widget da tela de bloqueio (app Scriptable) ----------
+  function scriptWidget(w, chave) {
+    return `// Ilha · widget da tela de bloqueio (Scriptable). Só lê o resumo das listas.
+const URL_ILHA = "${w}/w/resumo";
+const CHAVE = "${chave}";
+async function ler() {
+  const r = new Request(URL_ILHA); r.method = "POST"; r.timeoutInterval = 15;
+  r.headers = { "Content-Type": "application/json", "X-Ilha-Widget": CHAVE }; r.body = "{}";
+  return await r.loadJSON();
+}
+const hm = (t) => { const d = new Date(t); return String(d.getHours()).padStart(2, "0") + "h" + String(d.getMinutes()).padStart(2, "0"); };
+let d; try { d = await ler(); } catch (e) { d = { ok: false }; }
+const w = new ListWidget();
+const fam = config.widgetFamily || "medium";
+if (!d.ok) { w.addText("Ilha: sem dados"); }
+else if (fam === "accessoryCircular") {
+  const s = w.addStack(); s.layoutVertically(); s.centerAlignContent();
+  const a = s.addText(String(d.rodando)); a.font = Font.boldSystemFont(20); a.centerAlignText();
+  const b = s.addText("listas"); b.font = Font.systemFont(10); b.centerAlignText();
+} else if (fam === "accessoryInline") {
+  const l = d.listas[0];
+  w.addText(l ? \`\${d.rodando} listas · \${l.n} \${l.feito}%\` : "Nenhuma lista rodando");
+} else if (fam === "accessoryRectangular") {
+  const t = w.addText(\`\${d.rodando} listas rodando\`); t.font = Font.boldSystemFont(13);
+  for (const l of d.listas.slice(0, 2)) { const x = w.addText(\`\${l.n} \${l.feito}%\${l.fim ? " · ~" + hm(l.fim) : ""}\`); x.font = Font.systemFont(12); }
+} else {
+  w.backgroundColor = new Color("#14161a");
+  const t = w.addText("Ilha"); t.font = Font.boldSystemFont(14); t.textColor = new Color("#8fe3c0");
+  const r = w.addText(\`\${d.rodando} listas · \${d.faltam} faltam · \${d.atendidos} atend.\`); r.font = Font.systemFont(12); r.textColor = Color.white();
+  w.addSpacer(6);
+  for (const l of d.listas.slice(0, fam === "small" ? 2 : 4)) { const x = w.addText(\`\${l.n}  \${l.feito}%\${l.fim ? "  · acaba ~" + hm(l.fim) : ""}\`); x.font = Font.systemFont(12); x.textColor = new Color("#d6d9de"); }
+  if (d.lembrete) { w.addSpacer(6); const x = w.addText("⏰ " + hm(d.lembrete.quando) + " " + d.lembrete.texto); x.font = Font.systemFont(11); x.textColor = new Color("#f2c94c"); }
+}
+w.refreshAfterDate = new Date(Date.now() + 5 * 60000);
+if (config.runsInWidget) Script.setWidget(w); else await w.presentMedium();
+Script.complete();
+`;
+  }
+  function prepararWidget() {
+    const b = $('wid-gerar'); if (!b) return;
+    b.addEventListener('click', async () => {
+      const nota = $('wid-nota'); nota.hidden = false;
+      b.disabled = true; nota.textContent = 'Criando a chave…';
+      try {
+        const j = await nuvemSexta('/c/widget', { acao: 'gerar' });
+        const s = scriptWidget(j.w, j.chave);
+        try { await navigator.clipboard.writeText(s); nota.textContent = 'Script copiado. Abra o Scriptable, toque em +, cole e salve com o nome "Ilha". Depois adicione o widget na tela de bloqueio. Uma chave nova desliga a anterior.'; }
+        catch { $('wid-script').hidden = false; $('wid-script').value = s; nota.textContent = 'Copie o texto abaixo e cole no Scriptable.'; }
+      } catch (e) { nota.textContent = String(e.message || e); }
+      b.disabled = false;
+    });
+    $('wid-apagar').addEventListener('click', async () => {
+      const nota = $('wid-nota'); nota.hidden = false;
+      try { await nuvemSexta('/c/widget', { acao: 'apagar' }); nota.textContent = 'Widget desligado: a chave antiga não funciona mais.'; } catch (e) { nota.textContent = String(e.message || e); }
+    });
+  }
+  prepararWidget();
+
   // a nuvem lê o O2 a cada minuto: o app busca no mesmo ritmo, e na hora em que você volta para ele
   setInterval(() => { if (!document.hidden && !$('abas').hidden) desenharListas(); }, 60000);
 
@@ -375,7 +501,7 @@
     for (const v of [5, 10, 15]) { const o = el('option', null, String(v)); o.value = String(v); o.selected = e.segundos === v; seg.append(o); }
     seg.addEventListener('change', () => { e.segundos = Number(seg.value); e.opcao = 'seg'; repetirEstado.set(l.n, e); desenharRelatorio(); });
     const opSeg = op('seg', 'Itens com duração máxima de '); opSeg.append(seg, el('span', null, ' s'));
-    const resumo = e.opcao === 'cp' ? `Religar quem caiu na caixa postal na ${l.n}? O O2 tenta de novo 1 vez, 60 min depois.` : e.opcao === 'na' ? `Rodar a ${l.n} de novo só com quem não atendeu?` : `Rodar a ${l.n} de novo com os itens de até ${e.segundos} s?`;
+    const resumo = e.opcao === 'cp' ? `Religar quem caiu na caixa postal na ${l.n}? O O2 tenta de novo 1 vez, logo em seguida.` : e.opcao === 'na' ? `Rodar a ${l.n} de novo só com quem não atendeu?` : `Rodar a ${l.n} de novo com os itens de até ${e.segundos} s?`;
     const sim = el('button', 'btn rep-sim', e.enviando ? 'Mandando para o O2…' : 'Sim, rodar de novo'); sim.type = 'button'; sim.disabled = !!e.enviando;
     const nao = el('button', 'rep-nao', 'Cancelar'); nao.type = 'button'; nao.disabled = !!e.enviando;
     nao.addEventListener('click', () => { repetirEstado.set(l.n, { ...e, aberto: false, msg: '' }); desenharRelatorio(); });

@@ -3,7 +3,7 @@
 // Avisos assinados pela NUVEM da ilha (chave que a própria ilha mandou, assinada) só valem se forem do tipo "listas".
 importScripts('./config.js');
 
-const VERSAO = 'ilha-v17';
+const VERSAO = 'ilha-v18';
 const ARQUIVOS = ['./', './index.html', './app.js', './sexta.js', './estilo.css', './config.js', './manifest.webmanifest', './icone-180.png', './icone-192.png', './icone-512.png'];
 
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(VERSAO).then((c) => c.addAll(ARQUIVOS)).then(() => self.skipWaiting())); });
@@ -62,7 +62,7 @@ self.addEventListener('push', (e) => {
         if (await conferir(p.d, p.s)) x = JSON.parse(p.d);
         else if (p.o === 'nuvem' && await conferirNuvem(p.d, p.s)) {
           const y = JSON.parse(p.d);
-          if (y && y.k === 'listas' && !y.e) x = y; // da nuvem, só aviso de listas e sem dados extras
+          if (y && (y.k === 'listas' || y.k === 'lembrete') && !y.e) x = y; // da nuvem, só aviso de listas ou lembrete, sem dados extras
         }
       }
       if (x) {

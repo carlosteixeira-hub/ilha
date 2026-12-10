@@ -285,3 +285,19 @@ h2 { font-size: 17px; font-weight: 700; }
 .rep-cod { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
 .rep-cod input { background: var(--sup2); color: var(--forte); border: 1px solid var(--linha); border-radius: 12px; padding: 11px 12px; font: inherit; font-size: 17px; letter-spacing: .12em; font-variant-numeric: tabular-nums; }
 .rep-cod .btn { padding: 11px 16px; }
+
+/* previsão de fim */
+.cl .prev { color: var(--verde); }
+/* lembretes */
+.lemb-form { display: grid; gap: 8px; padding: 12px; }
+.lemb-form input { background: var(--sup2); color: var(--forte); border: 1px solid var(--linha); border-radius: 12px; padding: 10px 12px; font: inherit; font-size: 16px; min-width: 0; }
+.lemb-linha { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.lemb-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.lemb-chips button { font-size: 12px; padding: 6px 10px; border-radius: 14px; background: var(--sup2); color: var(--medio); }
+.lemb-lista { margin-top: 8px; }
+.lemb { display: flex; align-items: center; gap: 10px; justify-content: space-between; }
+.lemb strong { display: block; font-size: 14px; font-weight: 500; color: var(--forte); }
+.lemb small { color: var(--medio); font-variant-numeric: tabular-nums; }
+.lemb-x { width: 32px; height: 32px; border-radius: 16px; color: var(--medio); background: var(--sup2); font-size: 18px; flex: none; }
+.wid-script { width: 100%; margin-top: 8px; background: var(--sup2); color: var(--forte); border: 1px solid var(--linha); border-radius: 12px; padding: 10px; font: 11px ui-monospace, monospace; }
+.lemb-lista .lemb { padding: 6px 0; }
